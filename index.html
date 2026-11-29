@@ -315,7 +315,7 @@ button:hover, label[for="teifiles"]:hover {
             <div id="inputboxen">
                 <fieldset id="file-input-box"><legend>Texts to align</legend>
                     <div class="checklist"></div>
-                    <label for="teifiles">Upload your TEI XML files</label><input type="file" autocomplete="off" id="teifiles" name="teifiles" accept=".xml" multiple/>
+                    <label for="teifiles">Upload your TEI XML files</label><input type="file" autocomplete="off" id="teifiles" name="teifiles" accept=".xml" multiple="true"/>
                 </fieldset>
                 <fieldset id="xml-ids-box"><legend>Blocks to align</legend><div class="checklist"></div></fieldset>
             </div>
@@ -352,10 +352,13 @@ button:hover, label[for="teifiles"]:hover {
                         <input type="radio" name="tokenization" value="whitespace" id="radio_whitespace"/><label for="radio_whitespace">Whitespace-delimited</label>
                     </div>
                     <div>
+                        <input type="radio" name="tokenization" value="unigrapheme" id="radio_unigrapheme"/><label for="radio_unigrapheme">Unicode grapheme</label>
+                    </div>
+                    <div>
                         <input type="radio" name="tokenization" value="aksara" id="radio_aksara"/><label for="radio_aksara">Akṣara (conjuncts and vowels together)</label>
                     </div>
                     <div>
-                        <input type="radio" name="tokenization" value="grapheme" id="radio_grapheme" checked/><label for="radio_grapheme">Eḻuttu (without conjuncts)</label>
+                        <input type="radio" name="tokenization" value="grapheme" id="radio_grapheme" checked="true"/><label for="radio_grapheme">Eḻuttu (without conjuncts)</label>
                     </div>
                     <div>
                         <input type="radio" name="tokenization" id="radio_character" value="character"/><label for="radio_character">Consonants and vowels separate</label>
@@ -388,6 +391,12 @@ button:hover, label[for="teifiles"]:hover {
                     <div class="horizontal">
                         <input type="checkbox" name="language" id="check_sinhalese" autocomplete="off"/><label for="check_sinhalese">Sinhalese</label>
                         <details class="sinhalese">
+                            <summary></summary>
+                        </details>
+                    </div>
+                    <div class="horizontal">
+                        <input type="checkbox" name="language" id="check_geez" autocomplete="off"/><label for="check_geez">Ge'ez</label>
+                        <details class="geez">
                             <summary></summary>
                         </details>
                     </div>

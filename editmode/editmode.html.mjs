@@ -325,6 +325,9 @@ input:disabled+label {
                 <input type="radio" name="tokenization" value="whitespace" id="radio_whitespace"/><label for="radio_whitespace">Whitespace-delimited</label>
             </div>
             <div>
+                <input type="radio" name="tokenization" value="unigrapheme" id="radio_unigrapheme"/><label for="radio_unigrapheme">Unicode grapheme</label>
+            </div>
+            <div>
                 <input type="radio" name="tokenization" value="aksara" id="radio_aksara"/><label for="radio_aksara">Akṣara (conjuncts and vowels together)</label>
             </div>
             <div>
@@ -361,6 +364,12 @@ input:disabled+label {
             <div class="horizontal">
                 <input type="checkbox" name="language" id="check_sinhalese" autocomplete="off"/><label for="check_sinhalese">Sinhalese</label>
                 <details class="sinhalese">
+                    <summary></summary>
+                </details>
+            </div>
+            <div class="horizontal">
+                <input type="checkbox" name="language" id="check_geez" autocomplete="off"/><label for="check_geez">Ge'ez</label>
+                <details class="geez">
                     <summary></summary>
                 </details>
             </div>

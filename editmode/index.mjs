@@ -599,7 +599,7 @@ const fillBlocks = (par,blocks) => {
       return obj;
     });
     const blocklist = par.querySelector('#editblackout').shadowRoot.querySelector('#blocklist .checklist');
-    blocklist.replaceChildren();
+    //blocklist.replaceChildren();
     appendList(blocklist,els);
 };
 
@@ -752,6 +752,9 @@ const alignPopup = async (opts,e) => {
   const textblocklist = new Set(
     [...shadow.querySelectorAll('#blocklist .checklist input[value]')].map(i => i.value)
   );
+  // TODO: fill xml-ids-box in fillBlocks()
+  // TODO: if opts.block, grey out texts that don't have that block
+  // TODO: if opts.block, don't show xml-ids-box
   const blocks = [...res.allblocks].sort(natSort).map(b => {
     const obj = { textContent: b, value: b };
     if(!textblocklist.has(b)) obj.disabled = true; // TODO: Why is this needed?
@@ -761,14 +764,14 @@ const alignPopup = async (opts,e) => {
   appendList(xmlidsbox, blocks);
   if(warnings.length > 0)
     alert(warnings.join('\n'));
-  const button = document.createElement('button');
-
-  button.textContent = 'Align';
-  button.id = 'alignsubmit';
-  shadow.querySelector('#submitdiv').replaceChildren(button);
 
   for(const [key, val] of edsiglaarr)
     res.alltexts.set(key,val);
+
+  const button = document.createElement('button');
+  button.textContent = 'Align';
+  button.id = 'alignsubmit';
+  shadow.querySelector('#submitdiv').replaceChildren(button);
   button.addEventListener('click',align.bind(null, shadow, res.alltexts));
 
   if(opts.block) {
