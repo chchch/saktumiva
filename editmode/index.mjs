@@ -55,7 +55,7 @@ sidebar.click = (e,params) => {
     if(li.classList.contains('active') || li.classList.contains('loading')) return;
     document.querySelector('li[data-path].active')?.classList.remove('active');
     for(const box of document.querySelectorAll('.shadowbox'))
-      box.style.display = 'none';
+      box.classList.add('hidden');
 
     if(li.classList.contains('modified')) {
       li.classList.add('active');
@@ -79,7 +79,8 @@ const openBox = async (li,params) => {
 
   if(li.classList.contains('loaded')) {
     const box = document.querySelector(`.shadowbox[data-path="${li.dataset.path}"]`);
-    box.style.display = 'flex';
+    //box.style.display = 'flex';
+    box.classList.remove('hidden');
     if(params) {
       const [facs, scrollel] = TSTViewer.checkParams(box.shadowRoot,params);
       const osd = await type.get(li.dataset.path).osd;
@@ -153,7 +154,8 @@ const startMatrixEditor = path => {
   iframe.src = `../matrix-editor/index.html?uuid=${uuid}`; 
   host.appendChild(iframe);
   document.querySelector('article').appendChild(host);
-  host.style.display = 'flex';
+  //host.style.display = 'flex';
+  host.classList.remove('hidden');
 };
 
 sidebar.show = () => sidebar.el.classList.remove('hidden');  
@@ -224,7 +226,8 @@ const displayFile = async (objmap, path, params) => {
   // TODO: make this a worker
   if(osd) obj.osd = osd;
   hijackLinks(shadow);
-  shadow.host.style.display = 'flex';
+  //shadow.host.style.display = 'flex';
+  shadow.host.classList.remove('hidden');
   if(scrollel) scrollTo(scrollel);
   if(objmap === _state.editions) {
     startEditMode(shadow,doc,path);
@@ -245,6 +248,7 @@ const scrollTo = el => {
 const injectHTML = (root,xmlDoc) => {
   const blackout = document.createElement('div');
   blackout.id = 'editblackout';
+  blackout.classList.add('hidden');
   const shadowRoot = blackout.attachShadow({mode: 'open'});
   shadowRoot.innerHTML = popupHTML;
   root.appendChild(blackout);
@@ -422,9 +426,9 @@ const cancelEditor = (cm,tb,editdiv,editbuttons,e) => {
 };
 
 const closePopup = (blackout,e) => {
-  blackout.style.display = 'none';
+  blackout.classList.add('hidden');
   for(const popup of blackout.shadowRoot.querySelectorAll('.popup'))
-    popup.style.display = 'none';
+    popup.classList.add('hidden');
 };
 
 const injectCSS = root => {
@@ -455,7 +459,7 @@ const injectCSS = root => {
 #editblackout {
     z-index: 10;
     position: fixed;
-    display: none;
+    display: flex;
     align-items: center;
     justify-content: center;
     left: 0;
@@ -581,6 +585,10 @@ button:not(.disabled):hover {
   gap: 0.5rem;
   margin-top: 1rem;
 }
+
+.hidden {
+  display: none !important;
+}
 `
     );
     root.adoptedStyleSheets.push(style);
@@ -667,8 +675,8 @@ const parseScript = el => {
 
 const showExportOptions = (opts,e) => {
     const blackout = opts.par.querySelector('#editblackout');
-    blackout.style.display = 'flex';
-    blackout.shadowRoot.querySelector('#export-popup').style.display = 'flex';
+    blackout.classList.remove('hidden');
+    blackout.shadowRoot.querySelector('#export-popup').classList.remove('hidden');
     if(!blackout.shadowRoot.querySelector('#export-script')) {
       const script = parseScript(opts.doc.querySelector('text'));
       if(script) {
@@ -721,10 +729,10 @@ const saveDoc = async (opts, e) => {
 
 const alignPopup = async (opts,e) => {
   const blackout = opts.par.querySelector('#editblackout');
-  blackout.style.display = 'flex';
+  blackout.classList.remove('hidden');
   const shadow = blackout.shadowRoot;
   const popup = shadow.querySelector('#aligner-popup');
-  popup.style.display = 'flex';
+  popup.classList.remove('hidden');
   const res = {alltexts: new Map(), allblocks: new Set()};
   const warnings = [];
  
@@ -770,8 +778,6 @@ const alignPopup = async (opts,e) => {
       [...shadow.querySelectorAll('#blocklist .checklist input[value]')].map(i => i.value)
     );
     // TODO: fill xml-ids-box in fillBlocks()
-    // TODO: if opts.block, grey out texts that don't have that block
-    // TODO: if opts.block, don't show xml-ids-box
     const blocks = [...res.allblocks].sort(natSort).map(b => {
       const obj = { textContent: b, value: b };
       if(!textblocklist.has(b)) obj.disabled = true; // TODO: Why is this needed?
@@ -784,6 +790,10 @@ const alignPopup = async (opts,e) => {
 
   for(const [key, val] of edsiglaarr)
     res.alltexts.set(key,val);
+
+  const hostshadow = popup.getRootNode().host.getRootNode();
+  const filename = hostshadow.host.dataset.path;
+  Prefs.align.load(filename,popup);
 
   const button = document.createElement('button');
   button.textContent = 'Align';
@@ -905,8 +915,9 @@ const preProcess = async (shadow,alltexts) => {
 };
 
 const align = async (shadow, alltexts, e) =>  {
-  const filename = shadow.host.dataset.path;
-  //Prefs.align.save(filename,shadow.querySelector('#aligner-popup'));  
+  const hostshadow = shadow.getRootNode().host.getRootNode();
+  const filename = hostshadow.host.dataset.path;
+  Prefs.align.save(filename,shadow.querySelector('#aligner-popup'));  
 
   const res = await preProcess(shadow,alltexts);
 
@@ -925,7 +936,7 @@ const align = async (shadow, alltexts, e) =>  {
   const doOne = async (arr, num) => {
     if(num === arr.length) {
       // TODO: close popup, open alignments sidebar
-      spinnerdiv.style.display = 'none';
+      spinnerdiv.classList.add('hidden');
       messagediv.textContent = `Done.`;
       sidebar.update('alignments');
       fsObserver.apause(false);
@@ -1056,9 +1067,9 @@ const checkAlignment = (alignfile, todo) => {
 
 const editApp = (opts,e) => {
   const blackout = opts.par.querySelector('#editblackout');
-  blackout.style.display = 'flex';
+  blackout.classList.remove('hidden');
   const popup = blackout.shadowRoot.querySelector('#variants-popup');
-  popup.style.display = 'flex';
+  popup.classList.remove('hidden');
   const alignlist = document.getElementById('alignlist');
   const fieldset = popup.querySelector('#blocklist');
   const singleblock = popup.querySelector('#app-singleblock');
@@ -1319,8 +1330,8 @@ fsObserver.alignments = async (records, _) => {
 };
 
 const warnModified = filename => {
-  document.getElementById('blackout').style.display = 'block';
-  document.getElementById('modified_warning').style.display = 'flex';
+  document.getElementById('blackout').classList.remove('hidden');
+  document.getElementById('modified_warning').classList.remove('hidden');
   if(!filename) filename = document.querySelector('li.active').dataset.path;
   document.getElementById('modified_filename').textContent = filename;
 };
@@ -1339,8 +1350,8 @@ const warnModifiedActions = async e => {
     openBox(li);
     li.classList.remove('modified');
   }
-  blackout.style.display = 'none';
-  dialog.style.display = 'none';
+  blackout.classList.add('hidden');
+  dialog.classList.add('hidden');
 };
 
 const checkUnsaved = shadowbox => {
@@ -1364,8 +1375,8 @@ const warnUnsaved = li => {
     closeBox(li);
     return;
   }
-  document.getElementById('blackout').style.display = 'block';
-  document.getElementById('unsaved_warning').style.display = 'flex';
+  document.getElementById('blackout').classList.remove('hidden');
+  document.getElementById('unsaved_warning').classList.remove('hidden');
   document.getElementById('unsaved_filename').textContent = path;
 };
 
@@ -1381,8 +1392,8 @@ const warnUnsavedActions = async e => {
     const li =  document.querySelector(`li[data-path="${filename}"]`);
     closeBox(li);
   }
-  blackout.style.display = 'none';
-  dialog.style.display = 'none';
+  blackout.classList.add('hidden');
+  dialog.classList.add('hidden');
 };
 
 const Prefs = {};
@@ -1457,16 +1468,49 @@ Prefs.align.save = async (filename,popup) => {
   if(!json.preferences) json.preferences = {align: {}};
   if(!json.preferences.align) json.preferences.align = {};
   if(!json.preferences.align.hasOwnProperty(filename)) 
-    json.preferences.align[filename] = {blocks: [], options: []};
-  if(popup.querySelector('#app-singleblock').classList.contains('hidden')) {
-    const blocks = [...popup.querySelectorAll('#blocklist .checklist input[value]:checked')].map(b => b.value);
+    json.preferences.align[filename] = {};
+
+  const sigla = [...popup.querySelector('#file-input-box .checklist').querySelectorAll('input[value]:checked')].map(b => b.value);
+  json.preferences.align[filename].sigla = sigla;
+
+  if(popup.querySelector('#align-singleblock').classList.contains('hidden')) {
+    const blocks = [...popup.querySelector('#xml-ids-box .checklist').querySelectorAll('input[value]:checked')].map(b => b.value);
     json.preferences.align[filename].blocks = blocks;
   }
-/*
-  const options = [...popup.querySelectorAll('#variantsfileselect input:checked')].map(b => b.id);
+
+  const options = [...popup.querySelectorAll('.options input')].map(i => {
+    if(i.type === 'number') return [i.id, {value: i.value}];
+    else if(i.checked) return [i.id, {checked: true}];
+    else return null;
+  }).filter(i => i);
   json.preferences.align[filename].options = options;
-*/
   Prefs.write(_state.configHandle,json);
+};
+
+Prefs.align.load = async (filename,popup) => {
+  const json = await Prefs.open(_state.configHandle);
+  if(!json?.preferences?.align) return;
+  if(!json.preferences.align.hasOwnProperty(filename)) return;
+
+  if(popup.querySelector('#align-singleblock').classList.contains('hidden')) {
+    for(const block of popup.querySelectorAll('#xml-ids-box .checklist input[value]:enabled')) {
+      if(json.preferences.align[filename].blocks.includes(block.value))
+        block.checked = true;
+    }
+  }
+  for(const siglum of popup.querySelectorAll('#file-input-box input')) {
+    if(json.preferences.align[filename].sigla.includes(siglum.value))
+      siglum.checked = true;
+  }
+  const optionsmap = new Map(json.preferences.align[filename].options);
+  for(const option of popup.querySelectorAll('.options input')) {
+    const savedval = optionsmap.get(option.id);
+    if(savedval === undefined) continue;
+    if(savedval.value)
+      option.value = savedval.value;
+    else
+      option.checked = true;
+  }
 };
 
 const parseJson = str => {
@@ -1530,7 +1574,7 @@ const loadDir = async () => {
     fsObserver.aobserver = new FileSystemObserver(fsObserver.alignments);
     fsObserver.aobserver.observe(_state.alignmentsdirHandle);
 
-    document.getElementById('loader').style.display = 'none';
+    document.getElementById('loader').classList.add('hidden');
 };
 
 const init = () => {

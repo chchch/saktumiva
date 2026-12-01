@@ -130,9 +130,9 @@ button:hover {
 };
 
 const closePopup = () => {
-    document.getElementById('editblackout').style.display = 'none';
+    document.getElementById('editblackout').classList.add('hidden');
     for(const popup of _state.shadowRoot.querySelectorAll('.popup'))
-        popup.style.display = 'none';
+        popup.classList.add('hidden');
 };
 
 const injectHTML = async () => {
@@ -321,8 +321,8 @@ const parseScript = el => {
 
 const showExportOptions = () => {
     const blackout = document.getElementById('editblackout');
-    blackout.style.display = 'flex';
-    _state.shadowRoot.getElementById('export-popup').style.display = 'flex';
+    blackout.classList.remove('hidden');
+    _state.shadowRoot.getElementById('export-popup').classList.remove('hidden');
     if(!_state.shadowRoot.getElementById('export-script')) {
       const script = parseScript(_state.curDoc.querySelector('text'));
       if(script) {
@@ -335,8 +335,8 @@ const showExportOptions = () => {
 
 const editApp = (opts,e) => {
     const blackout = document.getElementById('editblackout');
-    blackout.style.display = 'flex';
-    _state.shadowRoot.querySelector('.popup').style.display = 'flex';
+    blackout.classList.remove('hidden');
+    _state.shadowRoot.querySelector('.popup').classList.remove('hidden');
     for(const foundlabel of _state.shadowRoot.querySelectorAll('.foundlabel'))
         foundlabel.remove();
     if(opts.block) {

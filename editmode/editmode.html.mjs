@@ -15,7 +15,6 @@ const popupHTML =
     font-size: 1.1rem;
     flex-direction: column;
     border-radius: 0.3rem;
-    display: none;
 }
 .popup-header {
     display: flex;
@@ -221,7 +220,7 @@ input:disabled+label {
 }
 
 </style>
-<div id="variants-popup" class="popup">
+<div id="variants-popup" class="popup hidden">
 <div class="popup-header">
     <span class="closeicon">
 <svg height="32px" width="32px" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" version="1.1" style="shape-rendering: geometricprecision; text-rendering: geometricprecision; image-rendering: optimizequality; width: 15px; height: 15px;" viewBox="0 0 847 847" x="0px" y="0px" fill-rule="evenodd" clip-rule="evenodd">
@@ -258,7 +257,7 @@ input:disabled+label {
 </div>
 </div>
 
-<div id="export-popup" class="popup">
+<div id="export-popup" class="popup hidden">
 <div class="popup-header">
     <span class="closeicon">
 <svg height="32px" width="32px" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" version="1.1" style="shape-rendering: geometricprecision; text-rendering: geometricprecision; image-rendering: optimizequality; width: 15px; height: 15px;" viewBox="0 0 847 847" x="0px" y="0px" fill-rule="evenodd" clip-rule="evenodd">
@@ -285,7 +284,7 @@ input:disabled+label {
   </div>
 </div>
 </div>
-<div id="aligner-popup" class="popup">
+<div id="aligner-popup" class="popup hidden">
 <div class="popup-header">
     <span class="closeicon">
 <svg height="32px" width="32px" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" version="1.1" style="shape-rendering: geometricprecision; text-rendering: geometricprecision; image-rendering: optimizequality; width: 15px; height: 15px;" viewBox="0 0 847 847" x="0px" y="0px" fill-rule="evenodd" clip-rule="evenodd">
@@ -355,31 +354,31 @@ input:disabled+label {
             <!--div><input type="checkbox"><label>Remove whitespace</label></div-->
             <div class="horizontal">
                 <input type="checkbox" name="language" id="check_tamil" autocomplete="off"/><label for="check_tamil">Tamil</label>
-                <details class="tamil">
+                <details class="tamil checkgroup">
                     <summary></summary>
                 </details>
             </div>
             <div class="horizontal">
                 <input type="checkbox" name="language" id="check_sanskrit" autocomplete="off"/><label for="check_sanskrit">Sanskrit</label>
-                <details class="sanskrit">
+                <details class="sanskrit checkgroup">
                     <summary></summary>
                 </details>
             </div>
             <div class="horizontal">
                 <input type="checkbox" name="language" id="check_pali" autocomplete="off"/><label for="check_pali">Pali</label>
-                <details class="pali">
+                <details class="pali checkgroup">
                     <summary></summary>
                 </details>
             </div>
             <div class="horizontal">
                 <input type="checkbox" name="language" id="check_sinhalese" autocomplete="off"/><label for="check_sinhalese">Sinhalese</label>
-                <details class="sinhalese">
+                <details class="sinhalese checkgroup">
                     <summary></summary>
                 </details>
             </div>
             <div class="horizontal">
                 <input type="checkbox" name="language" id="check_geez" autocomplete="off"/><label for="check_geez">Ge'ez</label>
-                <details class="geez">
+                <details class="geez checkgroup">
                     <summary></summary>
                 </details>
             </div>
