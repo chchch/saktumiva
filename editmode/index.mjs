@@ -1527,6 +1527,9 @@ const parseJson = str => {
 const loadDir = async () => {
     _state.dirHandle = await window.showDirectoryPicker({mode: 'readwrite'});
 
+    document.querySelector('#startbutton').classList.add('hidden');
+    document.querySelector('#initialspinner').classList.remove('hidden');
+
     _state.configHandle = await _state.dirHandle.getFileHandle('saktumiva.config.json',{create: true});
     await Prefs.load(_state.configHandle);
 
@@ -1575,6 +1578,9 @@ const loadDir = async () => {
     fsObserver.aobserver.observe(_state.alignmentsdirHandle);
 
     document.getElementById('loader').classList.add('hidden');
+    const firsted = document.querySelector('#edlist li');
+    if(firsted)
+      openBox(firsted);
 };
 
 const init = () => {
