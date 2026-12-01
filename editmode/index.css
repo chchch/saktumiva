@@ -358,9 +358,6 @@ body > article {
 #filelist:has(> .hidden) {
   width: min-content;
 }
-#filelist-content.hidden {
-  display: none;
-}
 #filelist summary {
   font-size: 1.2rem;
   margin-bottom: 0;
@@ -505,3 +502,6 @@ li:hover .closeicon {
   fill: #ff9900;
 }
 
+.hidden {
+  display: none !important;
+}

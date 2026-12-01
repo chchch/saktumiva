@@ -5,7 +5,7 @@ const popupHTML =
     display: flex;
     height: fit-content;
     width: fit-content;
-    min-height: 50%;
+    /*min-height: 50%;*/
     min-width: 50%;
     max-height: 100vh;
     max-width: 80%;
@@ -52,10 +52,14 @@ const popupHTML =
 fieldset {
     background: white;
 }
-#singleblock {
+#app-singleblock, #align-singleblock {
+  display: flex;
   text-align: center;
   font-size: 1.4em;
   font-weight: bold;
+  align-items: center;
+  justify-content: center;
+  flex-grow: 1;
 }
 #blocklist .checklist {
     overflow-y: scroll;
@@ -211,6 +215,11 @@ input:disabled+label {
 @keyframes spin {
     to { transform: rotate(360deg); }
 }
+
+.hidden {
+  display: none !important;
+}
+
 </style>
 <div id="variants-popup" class="popup">
 <div class="popup-header">
@@ -224,7 +233,7 @@ input:disabled+label {
         <legend>Blocks to collate</legend>
         <div class="checklist"></div>
     </fieldset>
-    <div id="singleblock"></div>
+    <div id="app-singleblock" class="hidden"></div>
     <div>
         <fieldset style="margin-bottom: 1rem">
             <legend>Options</legend>
@@ -288,6 +297,7 @@ input:disabled+label {
       <fieldset id="file-input-box"><legend>Texts to align</legend>
         <div class="checklist"></div>
       </fieldset>
+      <div id="align-singleblock" class="hidden"></div>
       <fieldset id="xml-ids-box">
         <legend>Blocks to align</legend>
         <div class="checklist"></div>

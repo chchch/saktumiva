@@ -26,6 +26,8 @@ const _state = {
   alltexts: null
 };
 
+const serializer = new XMLSerializer();
+
 const natSort = (new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'})).compare;
 
 const sidebar = {};
@@ -318,10 +320,10 @@ const editbarClick = (root,id,xmlDoc,e) => {
     return;
   }
 };
-
+/*
 const NSCleaner = (() => {
   const Sheet = (new DOMParser()).parseFromString(`
-<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:tei="http://www.tei-c.org/ns/1.0" exclude-result-prefixes="tei">
+<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:xhtml="http://www.w3.org/1999/xhtml" exclude-result-prefixes="tei xhtml">
   <xsl:output method="xml" version="1.0" encoding="UTF-8" indent="yes"/>
 
   <xsl:template match="*">
@@ -336,17 +338,19 @@ const NSCleaner = (() => {
   xproc.importStylesheet(Sheet);
   return xproc;
 })();
-
-const serializer = new XMLSerializer();
-
-const serialize = el => {
-  const newdoc = NSCleaner.transformToFragment(el,el.ownerDocument);
-  return serializer.serializeToString(newdoc);
+*/
+const cleanSerialize = el => {
+  //const newdoc = NSCleaner.transformToFragment(el,el.ownerDocument);
+  //return serializer.serializeToString(newdoc);
+  // the above code unfortunately now adds the xhtml namespace
+  const txt = serializer.serializeToString(el);
+  return txt.replace(' xmlns="http://www.tei-c.org/ns/1.0"','');
+  // TODO: is there a better way?
 };
 
 const startEditor = (id,xmlDoc,e) => {
   const tb = e.target.closest('.lg, p').querySelector('.text-block');
-  tb.style.display = 'none';
+  tb.classList.add('hidden');
   const editbuttons = e.target.closest('.editbuttons');
   editbuttons.classList.add('disabled');
 
@@ -356,7 +360,7 @@ const startEditor = (id,xmlDoc,e) => {
   tb.after(editdiv);
 
   const block = xmlDoc.querySelector(`[*|id="${id}"]`);
-  const xmltext = serialize(block);
+  const xmltext = cleanSerialize(block);
   const cm = newMirror(editdiv,xmltext);
   const buttondiv = document.createElement('div');
   buttondiv.className = 'cmbuttons';
@@ -413,7 +417,7 @@ const saveEditor = async (cm,block,e) => {
 const cancelEditor = (cm,tb,editdiv,editbuttons,e) => {
   cm.destroy();
   editdiv.remove();
-  tb.style.display = 'unset';
+  tb.classList.remove('hidden');
   editbuttons.classList.remove('disabled');
 };
 
@@ -696,7 +700,7 @@ const saveDoc = async (opts, e) => {
   
   fsObserver.epause(true);
   fsObserver.wpause(true);
-  const out = (new XMLSerializer()).serializeToString(opts.doc);
+  const out = serializer.serializeToString(opts.doc);
   const handle = _state.editions.get(opts.path)?.handle || _state.witnesses.get(opts.path)?.handle;
   const writable = await handle.createWritable();
   await writable.write(out);
@@ -735,6 +739,7 @@ const alignPopup = async (opts,e) => {
 
   if(!popup.querySelector('#xmltags div')) {
     populateFilters(popup);
+    // TODO: ignore next line if there are saved preferences
     languageSpecificOptions(opts.doc.querySelector('text'),popup);
   }
 
@@ -749,19 +754,31 @@ const alignPopup = async (opts,e) => {
   const fib = popup.querySelector('#file-input-box .checklist');
   appendList(fib, sigla);
   acPcButtons(fib,res.alltexts);
-  const textblocklist = new Set(
-    [...shadow.querySelectorAll('#blocklist .checklist input[value]')].map(i => i.value)
-  );
-  // TODO: fill xml-ids-box in fillBlocks()
-  // TODO: if opts.block, grey out texts that don't have that block
-  // TODO: if opts.block, don't show xml-ids-box
-  const blocks = [...res.allblocks].sort(natSort).map(b => {
-    const obj = { textContent: b, value: b };
-    if(!textblocklist.has(b)) obj.disabled = true; // TODO: Why is this needed?
-    return obj;
-  });;
-  const xmlidsbox = popup.querySelector('#xml-ids-box .checklist');
-  appendList(xmlidsbox, blocks);
+
+  const xmlidsbox = popup.querySelector('#xml-ids-box');
+  const singleblock = popup.querySelector('#align-singleblock');
+  if(opts.block) {
+    xmlidsbox.classList.add('hidden');
+    singleblock.classList.remove('hidden');
+    singleblock.textContent = opts.block;
+    appendList(xmlidsbox.querySelector('.checklist'), [{textContent: opts.block, value: opts.block, checked: true}]);
+  }
+  else {
+    singleblock.classList.add('hidden');
+    xmlidsbox.classList.remove('hidden');
+    const textblocklist = new Set(
+      [...shadow.querySelectorAll('#blocklist .checklist input[value]')].map(i => i.value)
+    );
+    // TODO: fill xml-ids-box in fillBlocks()
+    // TODO: if opts.block, grey out texts that don't have that block
+    // TODO: if opts.block, don't show xml-ids-box
+    const blocks = [...res.allblocks].sort(natSort).map(b => {
+      const obj = { textContent: b, value: b };
+      if(!textblocklist.has(b)) obj.disabled = true; // TODO: Why is this needed?
+      return obj;
+    });;
+    appendList(xmlidsbox.querySelector('.checklist'), blocks);
+  }
   if(warnings.length > 0)
     alert(warnings.join('\n'));
 
@@ -773,7 +790,7 @@ const alignPopup = async (opts,e) => {
   button.id = 'alignsubmit';
   shadow.querySelector('#submitdiv').replaceChildren(button);
   button.addEventListener('click',align.bind(null, shadow, res.alltexts));
-
+  /*
   if(opts.block) {
     const checkbox = xmlidsbox.querySelector(`input[value="${opts.block}"]`);
     if(!checkbox) return;
@@ -783,6 +800,7 @@ const alignPopup = async (opts,e) => {
     // TODO: only select texts already aligned (if exists)?
     popup.querySelector('#file-input-box input[name="selectall"]').click();
   }
+  */
 };
 
 const updateAlignment = async (alignment, newdata) => {
@@ -844,7 +862,7 @@ const updateAlignment = async (alignment, newdata) => {
   stemmael.appendChild(nexml.firstChild.cloneNode(true));
   xenoData.appendChild(stemmael);
 
-  const out = (new XMLSerializer()).serializeToString(alignment.xml);
+  const out = serializer.serializeToString(alignment.xml);
   const handle = _state.alignments.get(alignment.path).handle;
   const writable = await handle.createWritable();
   await writable.write(out);
@@ -887,9 +905,10 @@ const preProcess = async (shadow,alltexts) => {
 };
 
 const align = async (shadow, alltexts, e) =>  {
-  
+  const filename = shadow.host.dataset.path;
+  //Prefs.align.save(filename,shadow.querySelector('#aligner-popup'));  
+
   const res = await preProcess(shadow,alltexts);
-  // TODO: save prefs
 
   const alignworker = new Worker('../lib/multialignworker.mjs',{type: 'module'});
 
@@ -930,7 +949,7 @@ const align = async (shadow, alltexts, e) =>  {
         for(const id of obj.remove) {
           obj.alignment.xml.querySelector(`TEI[n="${id}"]`).remove();
         }
-        const out = (new XMLSerializer()).serializeToString(obj.alignment.xml);
+        const out = serializer.serializeToString(obj.alignment.xml);
         const handle = _state.alignments.get(obj.alignment.path).handle;
         const writable = await handle.createWritable();
         await writable.write(out);
@@ -1042,12 +1061,12 @@ const editApp = (opts,e) => {
   popup.style.display = 'flex';
   const alignlist = document.getElementById('alignlist');
   const fieldset = popup.querySelector('#blocklist');
-  const singleblock = popup.querySelector('#singleblock');
+  const singleblock = popup.querySelector('#app-singleblock');
   const collatebutton = popup.querySelector('#collatebutton');
   fieldset.querySelector('.checklist input[name="selectall"]').checked = false;
   if(opts.block) {
-    fieldset.style.display = 'none';
-    singleblock.style.display = 'block';
+    fieldset.classList.add('hidden');
+    singleblock.classList.remove('hidden');
     singleblock.textContent = 'Update the alignment first.';
     for(const input of fieldset.querySelectorAll('.checklist input[type="checkbox"][value]')) {
       if(input.value === opts.block) {
@@ -1071,8 +1090,8 @@ const editApp = (opts,e) => {
     }
   }
   else {
-    fieldset.style.display = 'flex';
-    singleblock.style.display = 'none';
+    fieldset.classList.remove('hidden');
+    singleblock.classList.add('hidden');
     singleblock.textContent = '';
     let oneenabled = false;
     for(const input of fieldset.querySelectorAll('.checklist input[type="checkbox"][value]')) {
@@ -1405,7 +1424,7 @@ Prefs.collate.save = async (filename,popup) => {
   if(!json.preferences.collate) json.preferences.collate = {};
   if(!json.preferences.collate.hasOwnProperty(filename)) 
     json.preferences.collate[filename] = {blocks: [], options: []};
-  if(popup.querySelector('#singleblock').style.display === 'none') {
+  if(popup.querySelector('#app-singleblock').classList.contains('hidden')) {
     const blocks = [...popup.querySelectorAll('#blocklist .checklist input[value]:checked')].map(b => b.value);
     json.preferences.collate[filename].blocks = blocks;
   }
@@ -1419,7 +1438,7 @@ Prefs.collate.load = async (filename,popup) => {
   if(!json?.preferences?.collate) return;
   if(!json.preferences.collate.hasOwnProperty(filename)) return;
 
-  if(popup.querySelector('#singleblock').style.display === 'none') {
+  if(popup.querySelector('#app-singleblock').classList.contains('hidden')) {
     for(const block of popup.querySelectorAll('#blocklist .checklist input[value]:enabled')) {
       if(json.preferences.collate[filename].blocks.includes(block.value))
         block.checked = true;
@@ -1429,6 +1448,25 @@ Prefs.collate.load = async (filename,popup) => {
     if(json.preferences.collate[filename].options.includes(option.id))
       option.checked = true;
   }
+};
+
+Prefs.align = {};
+
+Prefs.align.save = async (filename,popup) => {
+  const json = await Prefs.open(_state.configHandle);
+  if(!json.preferences) json.preferences = {align: {}};
+  if(!json.preferences.align) json.preferences.align = {};
+  if(!json.preferences.align.hasOwnProperty(filename)) 
+    json.preferences.align[filename] = {blocks: [], options: []};
+  if(popup.querySelector('#app-singleblock').classList.contains('hidden')) {
+    const blocks = [...popup.querySelectorAll('#blocklist .checklist input[value]:checked')].map(b => b.value);
+    json.preferences.align[filename].blocks = blocks;
+  }
+/*
+  const options = [...popup.querySelectorAll('#variantsfileselect input:checked')].map(b => b.id);
+  json.preferences.align[filename].options = options;
+*/
+  Prefs.write(_state.configHandle,json);
 };
 
 const parseJson = str => {
