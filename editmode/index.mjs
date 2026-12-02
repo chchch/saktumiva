@@ -229,9 +229,10 @@ const displayFile = async (objmap, path, params) => {
   //shadow.host.style.display = 'flex';
   shadow.host.classList.remove('hidden');
   if(scrollel) scrollTo(scrollel);
-  if(objmap === _state.editions) {
+  if(objmap === _state.editions)
     startEditMode(shadow,doc,path);
-  }
+  else if(objmap === _state.witnesses)
+    startWitnessMode(shadow,doc,path);
 };
 
 const scrollTo = el => {
@@ -262,9 +263,9 @@ const injectHTML = (root,xmlDoc) => {
   addEditButtons(root,[...blocks].map(b => b.getAttribute('xml:id')),xmlDoc);
 };
 
-const addEditButtons = (root,ids,xmlDoc) => { for(const id of ids) addEditButton(root,id,xmlDoc); };
+const addEditButtons = (root,ids,xmlDoc,buttons=['edittext','editalign','updatealign','updateapp']) => { for(const id of ids) addEditButton(root,id,xmlDoc,buttons); };
 
-const addEditButton = (root,id,xmlDoc) => {
+const addEditButton = (root,id,xmlDoc,buttons=['edittext','editalign','updatealign','updateapp']) => {
   const block = root.querySelector(`[id = "${id}"]`); 
   const wideblock = block.closest('.wide');
   const editbar = document.createElement('div');
@@ -272,19 +273,32 @@ const addEditButton = (root,id,xmlDoc) => {
   const iddiv = document.createElement('div');
   iddiv.textContent = id;
   iddiv.className = 'editid';
-  const edittext = document.createElement('button');
-  edittext.textContent = 'edit text';
-  edittext.className = 'edittext';
-  const editalign = document.createElement('button');
-  editalign.textContent = 'edit alignment';
-  editalign.className = 'editalign';
-  const updatealign = document.createElement('button');
-  updatealign.className = 'updatealign';
-  updatealign.textContent = 'update alignment';
-  const updateapp = document.createElement('button');
-  updateapp.className = 'updateapp';
-  updateapp.textContent = 'update apparatus';
-  editbar.append(iddiv, edittext, editalign, updatealign, updateapp);
+  editbar.append(iddiv);
+  if(buttons.includes('edittext')) {
+    const edittext = document.createElement('button');
+    edittext.textContent = 'edit text';
+    edittext.className = 'edittext';
+    editbar.append(edittext);
+  }
+  if(buttons.includes('editalign')) {
+    const editalign = document.createElement('button');
+    editalign.textContent = 'edit alignment';
+    editalign.className = 'editalign';
+    editbar.append(editalign);
+    editbar.append(editalign);
+  }
+  if(buttons.includes('updatealign')) {
+    const updatealign = document.createElement('button');
+    updatealign.className = 'updatealign';
+    updatealign.textContent = 'update alignment';
+    editbar.append(updatealign);
+  }
+  if(buttons.includes('updateapp')) {
+    const updateapp = document.createElement('button');
+    updateapp.className = 'updateapp';
+    updateapp.textContent = 'update apparatus';
+    editbar.append(updateapp);
+  }
   (wideblock || block).append(editbar);
   editbar.addEventListener('click',editbarClick.bind(null,root,id,xmlDoc));
 };
@@ -353,14 +367,15 @@ const cleanSerialize = el => {
 };
 
 const startEditor = (id,xmlDoc,e) => {
-  const tb = e.target.closest('.lg, p').querySelector('.text-block');
-  tb.classList.add('hidden');
+  let p = e.target.closest('.lg, p');
+  let tb = p.querySelector('.text-block') || p;
   const editbuttons = e.target.closest('.editbuttons');
   editbuttons.classList.add('disabled');
 
-  const editdiv = document.createElement('div');
-  editdiv.className = 'text-block';
+  const editdiv = document.createElement(tb.tagName.toLowerCase());
+  editdiv.className = tb.className;
   editdiv.setAttribute('lang','en');
+  tb.classList.add('hidden');
   tb.after(editdiv);
 
   const block = xmlDoc.querySelector(`[*|id="${id}"]`);
@@ -370,7 +385,7 @@ const startEditor = (id,xmlDoc,e) => {
   buttondiv.className = 'cmbuttons';
   const savebutton = document.createElement('button');
   savebutton.append('preview');
-  savebutton.addEventListener('click',saveEditor.bind(null,cm,block));
+  savebutton.addEventListener('click',saveEditor.bind(null,cm,block,editdiv,editbuttons));
   const cancelbutton = document.createElement('button');
   cancelbutton.append('cancel');
   cancelbutton.addEventListener('click',cancelEditor.bind(null,cm,tb,editdiv,editbuttons));
@@ -378,7 +393,7 @@ const startEditor = (id,xmlDoc,e) => {
   editdiv.appendChild(buttondiv);
 };
 
-const saveEditor = async (cm,block,e) => {
+const saveEditor = async (cm,block,editdiv,editbuttons,e) => {
   const str = `<TEI xmlns="http://www.tei-c.org/ns/1.0">${cm.state.doc.text.join('\n')}</TEI>`;
   const blockid = block.getAttribute('xml:id');
   const xmlDoc = block.ownerDocument; 
@@ -411,11 +426,16 @@ const saveEditor = async (cm,block,e) => {
       standOff.setAttribute('corresp',`#${newid}`);
     shadow.querySelector(`#${blockid}`).setAttribute('id',newid);
   }
+  const buttonnames = [...editbuttons.querySelectorAll('button')].map(b => b.className);
   block.after(xmlDoc.adoptNode(newel));
   block.remove();
+  editdiv.remove();
   cm.destroy();
   await previewBlocks(shadow,xmlDoc,[newid],{mode: null});
-  addEditButton(shadow,newid,xmlDoc);
+  const newblock = shadow.querySelector(`[id = "${newid}"]`); 
+  for(const b of newblock.querySelectorAll('.diplo'))
+    b.classList.remove('diplo');
+  addEditButton(shadow,newid,xmlDoc,buttonnames);
 };
 
 const cancelEditor = (cm,tb,editdiv,editbuttons,e) => {
@@ -538,17 +558,17 @@ button:not(.disabled):hover {
     padding-left: 5px;
 }
 
-*:has(> .editbuttons), div.lg:has(> .editbuttons) {
+*:not(.diplo):has(> .editbuttons), div.lg:not(.diplo):has(> .editbuttons) {
   position: relative;
   padding-bottom: 1.5rem;
   margin-bottom: 1.5rem;
 }
 
-*:has(>.editbuttons):hover {
+*:not(.diplo):has(>.editbuttons):hover {
   background: rgb(245,245,238);
 }
 
-*:has(>.editbuttons):hover > .editbuttons {
+*:not(.diplo):has(>.editbuttons):hover > .editbuttons {
   visibility: visible;
 }
 
@@ -615,6 +635,48 @@ const fillBlocks = (par,blocks) => {
     appendList(blocklist,els);
 };
 
+const addSaveButton = (topbar,xmlDoc,path) => {
+  const savebutton = document.createElement('button');
+  savebutton.className = 'important disabled';
+  savebutton.id = 'button_savebutton';
+  savebutton.append('Save');
+  savebutton.addEventListener('click',saveDoc.bind(null,{doc: xmlDoc, path: path}));
+  //savebutton.addEventListener('click',saveAs);
+  topbar.appendChild(savebutton);
+
+  const messagediv = document.createElement('div');
+  messagediv.id = 'topbar_messages';
+  topbar.appendChild(messagediv);
+
+  const allchanges = {attributes: true, childList: true, subtree: true, characterData: true};
+  const observer = new MutationObserver(() => {
+    //if(topbar.classList.contains('hidden'))
+      topbar.classList.remove('hidden');
+    savebutton.classList.remove('disabled');
+    // catch the first mutation event, then sleep for 1 second
+    observer.disconnect();
+    setTimeout(() => observer.observe(xmlDoc.documentElement,allchanges), 1000);
+  });
+  observer.observe(xmlDoc.documentElement,allchanges);
+};
+
+const startWitnessMode = (par,xmlDoc,path) => {
+  injectCSS(par);
+  /* // Not yet needed
+  const blackout = document.createElement('div');
+  blackout.id = 'editblackout';
+  blackout.classList.add('hidden');
+  */
+  const topbar = document.createElement('nav');
+  topbar.id = 'editbar';
+  topbar.className = 'hidden';
+  addSaveButton(topbar,xmlDoc,path);
+
+  par.firstChild.insertBefore(topbar, par.firstChild.firstChild);
+
+  const blocks = xmlDoc.querySelectorAll('text lg[*|id], text l[*|id], text p[*|id], text div[*|id]'); // TODO: add 'text head[*|id]'
+  addEditButtons(par,[...blocks].map(b => b.getAttribute('xml:id')),xmlDoc,['edittext']);
+}
 const startEditMode = (par,xmlDoc,path) => {
   injectCSS(par);
   injectHTML(par,xmlDoc);
@@ -640,7 +702,7 @@ const startEditMode = (par,xmlDoc,path) => {
   exportbutton.append('Export');
   topbar.appendChild(exportbutton);
   exportbutton.addEventListener('click',showExportOptions.bind(null,{par: par, doc: xmlDoc}));
-
+  /*
   const savebutton = document.createElement('button');
   savebutton.className = 'important disabled';
   savebutton.id = 'button_savebutton';
@@ -648,10 +710,8 @@ const startEditMode = (par,xmlDoc,path) => {
   savebutton.addEventListener('click',saveDoc.bind(null,{doc: xmlDoc, path: path}));
   //savebutton.addEventListener('click',saveAs);
   topbar.appendChild(savebutton);
-
-  const messagediv = document.createElement('div');
-  messagediv.id = 'topbar_messages';
-  topbar.appendChild(messagediv);
+  */
+  addSaveButton(topbar,xmlDoc,path);
 
   par.firstChild.insertBefore(topbar, par.firstChild.firstChild);
 
@@ -722,7 +782,12 @@ const saveDoc = async (opts, e) => {
 
   const msgbox = button.parentNode.querySelector('#topbar_messages');
   msgbox.textContent = `Saved to ${opts.path}.`;
-  setTimeout(() => msgbox.textContent = '',1000);
+  setTimeout(() => {
+    msgbox.textContent = '';
+    const topbar = msgbox.parentNode;
+    if(topbar.children.length === 2) // only save button is present
+      topbar.classList.add('hidden');
+  },1000);
 
   button.classList.add('disabled');
 };
