@@ -44,10 +44,10 @@ sidebar.click = (e,params) => {
 
   if(targ.closest('.closeicon')) {
     const list = targ.closest('ul');
-    if(list.id === 'alignlist' || list.id === 'edlist')
+    //if(list.id === 'alignlist' || list.id === 'edlist')
       warnUnsaved(li);
-    else
-      closeBox(li);
+    //else
+    //  closeBox(li);
     return;
   }
 
