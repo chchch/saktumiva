@@ -595,7 +595,7 @@ button:not(.disabled):hover {
   background: rgb(226,226,223);
   border: 1px solid black;
 }
-.text-block .cm-editor {
+.cm-editor {
   font-size: 1.1rem;
 }
 
