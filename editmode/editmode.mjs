@@ -18,6 +18,9 @@ const _opts = {
 };
 
 const init = async () => {
+
+    if(window.xsltPolyfillReady) await window.xsltPolyfillReady();
+
     const searchparams = new URLSearchParams(window.location.search);
     const islocal = ['localhost','[::1]','127.0.0.1','0.0.0.0'].includes(window.location.hostname) ||
                     window.isSecureContext && !['https:','wss:'].includes(location.protocol);

@@ -25,6 +25,9 @@
             <details open>
               <summary>editions</summary>
               <ul id="edlist"></ul>
+              <div class="addnew">
+                <svg height="1rem" width="1rem" xmlns="http://www.w3.org/2000/svg" version="1.1" x="0px" y="0px" viewBox="0 0 100 100"><g transform="translate(0,-952.36218)"><path d="m 50,978.36217 c -2.7615,0 -5,2.2386 -5,5 l 0,14 -14,0 c -2.7614,0 -5,2.2385 -5,5.00003 0,2.7615 2.2386,5 5,5 l 14,0 0,14 c 0,2.7614 2.2385,5 5,5 2.7615,0 5,-2.2386 5,-5 l 0,-14 14,0 c 2.7614,0 5,-2.2385 5,-5 0,-2.76153 -2.2386,-5.00003 -5,-5.00003 l -14,0 0,-14 c 0,-2.7614 -2.2385,-5 -5,-5 z" style="text-indent:0;text-transform:none;direction:ltr;block-progression:tb;baseline-shift:baseline;enable-background:accumulate;" fill-opacity="1" stroke="none" marker="none" display="inline" overflow="visible"></path></g></svg>
+              </div>
             </details>
             <details open>
               <summary>witnesses</summary>
@@ -48,18 +51,46 @@
         </article>
     </article>
     <div id="blackout" class="hidden">
-        <dialog id="modified_warning" class="hidden">
-          <p>Warning: <span id="modified_filename">File</span> was modified on disk.</p>
-          <div class="dialog_buttons"><button id="modified_reload">Reload</button> <button id="modified_ignore">Ignore</button></div>
-        </dialog>
-        <dialog id="unsaved_warning" class="hidden">
-          <p>Warning: <span id="unsaved_filename">File</span> has unsaved changes.</p>
-          <div class="dialog_buttons"><button id="unsaved_ignore">Ignore changes</button> <button id="unsaved_cancel">Cancel</button></div>
-        </dialog>
+      <dialog id="modified_warning" class="hidden">
+        <p>Warning: <span id="modified_filename">File</span> was modified on disk.</p>
+        <div class="dialog_buttons"><button id="modified_reload">Reload</button> <button id="modified_ignore">Ignore</button></div>
+      </dialog>
+      <dialog id="unsaved_warning" class="hidden">
+        <p>Warning: <span id="unsaved_filename">File</span> has unsaved changes.</p>
+        <div class="dialog_buttons"><button id="unsaved_ignore">Ignore changes</button> <button id="unsaved_cancel">Cancel</button></div>
+      </dialog>
+      <div id="new_edition" class="popup hidden">
+        <div class="popup-header">
+            <span class="closeicon">
+              <svg height="1rem" width="1rem" xmlns="http://www.w3.org/2000/svg" version="1.1" style="shape-rendering: geometricprecision; image-rendering: optimizequality;" viewBox="0 0 847 847" x="0px" y="0px" fill-rule="evenodd" clip-rule="evenodd"><g><path class="fil0" d="M423 272l217 -217c99,-99 251,53 151,152l-216 216 216 217c100,99 -52,251 -151,151l-217 -216 -216 216c-99,100 -251,-52 -152,-151l217 -217 -217 -216c-99,-99 53,-251 152,-152l216 217z"></path></g></svg>
+            </span>
+        </div>
+        <div class="boxen">
+          <fieldset class="optionlist">
+            <legend>Edition from base text</legend>
+            <div id="edition-base-text" style="flex-direction: row"></div>
+            <div>
+              <label for="edition-siglum">Siglum</label>
+              <input type="text" id="edition-siglum" value="Ed"></input>
+            </div>
+            <div>
+              <label for="edition-title">Title</label>
+              <input type="text" id="edition-title" value="Working edition"></input>
+            </div>
+          </fieldset>
+          <fieldset id="edition-blocks-box">
+            <legend>Blocks to copy</legend>
+            <div class="checklist"></div>
+          </fieldset>
+        </div>
+        <div id="new-edition-button" style="display: flex; height: min-content; flex-direction: row; flex-grow: 0; justify-content: center; align-items: center; gap: 1em; margin: 1ch"></div>
+        <fieldset class="options">
+        </fieldset>
+      </div>
     </div>
-</body>
-    <template id="closeicon">
-      <svg class="closeicon" height="32px" width="32px" fill="#333333" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" version="1.1" style="shape-rendering: geometricprecision; text-rendering: geometricprecision; width: 15px; height: 15px;" viewBox="0 0 847 847" x="0px" y="0px" fill-rule="evenodd" clip-rule="evenodd">
-      <g><path class="fil0" d="M423 272l217 -217c99,-99 251,53 151,152l-216 216 216 217c100,99 -52,251 -151,151l-217 -216 -216 216c-99,100 -251,-52 -152,-151l217 -217 -217 -216c-99,-99 53,-251 152,-152l216 217z"></path></g></svg>
-    </template>
+  </body>
+  <template id="closeicon">
+    <svg class="closeicon" height="1rem" width="1rem" fill="#333333" xmlns="http://www.w3.org/2000/svg" version="1.1" style="shape-rendering: geometricprecision" viewBox="0 0 847 847" x="0px" y="0px" fill-rule="evenodd" clip-rule="evenodd">
+    <g><path class="fil0" d="M423 272l217 -217c99,-99 251,53 151,152l-216 216 216 217c100,99 -52,251 -151,151l-217 -216 -216 216c-99,100 -251,-52 -152,-151l217 -217 -217 -216c-99,-99 53,-251 152,-152l216 217z"></path></g></svg>
+  </template>
 </html>

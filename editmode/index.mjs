@@ -2,7 +2,7 @@ import popupHTML from './editmode.html.mjs';
 import { TSTViewer } from '../tst/js/tst.mjs';
 import AlignmentViewer from '../tst/js/alignment.mjs';
 import { shadowpreview } from './shadowpreview.mjs';
-import { processFile, findSplitfunc, filterTexts, postProcess } from '../lib/collate.mjs';
+import { processFile, findSplitfunc, filterTexts, postProcess, findBlocks, pickBlockReading } from '../lib/collate.mjs';
 import { handleToXML } from './utils.mjs';
 import { appendList, acPcButtons, updateCheckboxes, uncheckType, populateFilters, languageSpecificOptions } from '../lib/uiutils.mjs';
 import { alignPreflight } from '../lib/alignui.mjs';
@@ -23,7 +23,7 @@ const _state = {
   alignments: new Map(),
   alignmentsdir: 'alignments',
   alignmentsdirHandle: null,
-  alltexts: null
+  //alltexts: null
 };
 
 const serializer = new XMLSerializer();
@@ -66,6 +66,9 @@ sidebar.click = (e,params) => {
       li.scrollIntoView({behavior: 'smooth', block: 'center'});
     }
   }
+
+  if(e.target.closest('.addnew')) // TODO: also for witnesses
+    newEditionPopup();
 };
 
 const findListType = li => {
@@ -810,12 +813,6 @@ const alignPopup = async (opts,e) => {
   shadow.querySelector('#targetedition').value = first;
   res.alltexts = new Map();
 
-  if(!popup.querySelector('#xmltags div')) {
-    populateFilters(popup);
-    // TODO: ignore next line if there are saved preferences
-    languageSpecificOptions(opts.doc.querySelector('text'),popup);
-  }
-
   // do witnesses
   for(const [path, obj] of _state.witnesses) {
     // TODO: use Promise.all()?
@@ -827,6 +824,12 @@ const alignPopup = async (opts,e) => {
   const fib = popup.querySelector('#file-input-box .checklist');
   appendList(fib, sigla);
   acPcButtons(fib,res.alltexts);
+
+  if(!popup.querySelector('#xmltags div')) {
+    populateFilters(popup);
+    // TODO: ignore next line if there are saved preferences
+    languageSpecificOptions(opts.doc.querySelector('text'),popup);
+  }
 
   const xmlidsbox = popup.querySelector('#xml-ids-box');
   const singleblock = popup.querySelector('#align-singleblock');
@@ -1267,6 +1270,98 @@ const insertListItem = (path, li, listid, objmap) => {
   }
 };
 
+const newEditionPopup = async () => {
+  const blackout = document.querySelector('#blackout');
+  const popup = blackout.querySelector('#new_edition');
+
+  const res = {alltexts: new Map(), allblocks: new Set()};
+  const warnings = [];
+  for(const [path, obj] of _state.witnesses) {
+    // TODO: use Promise.all()?
+    const witdoc = await handleToXML(obj.handle);
+    warnings.push(...processFile(witdoc, path, res));
+  }
+  const selectdiv = popup.querySelector('#edition-base-text');
+  const selectbox = document.createElement('select')
+  selectbox.id = 'edition-select';
+  const selectlabel = document.createElement('label');
+  selectlabel.setAttribute('for','edition-select');
+  selectlabel.textContent = 'Base text';
+  const sigla = [...res.alltexts.keys()].sort(natSort);
+  for(const siglum of sigla) {
+    const opt = document.createElement('option');
+    opt.value = siglum;
+    opt.textContent = siglum;
+    selectbox.appendChild(opt);
+  }
+  selectdiv.replaceChildren(selectlabel,selectbox);  
+  selectbox.addEventListener('change',updateEditionBlocks.bind(null,popup,res.alltexts));
+
+  const button = document.createElement('button');
+  button.textContent = 'Create';
+  button.id = 'new-edition-create';
+  popup.querySelector('#new-edition-button').replaceChildren(button);
+  updateEditionBlocks(popup,res.alltexts,{target: selectbox});
+  button.addEventListener('click',addNewEdition.bind(null, popup, res.alltexts));
+  // findBlocks event for each siglum
+  popup.classList.remove('hidden');
+  blackout.classList.remove('hidden');
+};
+
+const updateEditionBlocks = (popup, alltexts, e) => {
+  const obj = alltexts.get(e.target.value);
+  const blocks = [...findBlocks(obj.textel)];
+  const blocklist = popup.querySelector('#edition-blocks-box .checklist');
+  appendList(blocklist,blocks.map(b => { return {textContent: b, value: b};}));
+};
+
+const addNewEdition = async (popup, alltexts, e) => {
+  const res = await fetch('./editiontemplate.xml');
+  const data = await res.text();
+  const xmlDoc = (new DOMParser()).parseFromString(data, 'text/xml');
+  const newsiglum = popup.querySelector('#edition-siglum').value.trim()
+  xmlDoc.documentElement.setAttribute('n',newsiglum);
+  xmlDoc.querySelector('titleStmt title').textContent = popup.querySelector('#edition-title').value.trim();
+
+  const obj = alltexts.get(popup.querySelector('#edition-select').value);
+
+  const lang = obj.textel.getAttribute('xml:lang');
+  if(lang) xmlDoc.querySelector('text').setAttribute('xml:lang',lang);
+  
+  const edbody = xmlDoc.querySelector('text body');
+
+  const blocks = [...popup.querySelector('#edition-blocks-box .checklist').querySelectorAll('input[value]')].map(i => i.value);
+  for(const block of blocks) {
+    const xmlblock = obj.textel.querySelector(`[*|id="${block}"]`);
+    const newblock = pickBlockReading(xmlblock, obj.type);
+    for(const toremove of newblock.querySelectorAll('pb, cb, lb, milestone'))
+      toremove.remove();
+    for(const tounwrap of newblock.querySelectorAll('app, lem, rdg')) {
+      while(tounwrap.firstChild)
+        tounwrap.after(tounwrap.firstChild);
+      tounwrap.remove();
+    }
+    edbody.appendChild(xmlDoc.adoptNode(newblock));
+  }
+  const txt = serializer.serializeToString(xmlDoc);
+
+  let filename = newsiglum;
+  let existing = await _state.dirHandle.getFileHandle(`${filename}.xml`).catch(() => null);
+  let n = 0;
+  while(existing !== null) {
+    n = n + 1;
+    existing = await _state.dirHandle.getFileHandle(`${filename + n}.xml`).catch(() => null);
+  }
+  if(n > 0) filename = filename + n;
+  
+  const handle = await _state.dirHandle.getFileHandle(`${filename}.xml`, {create: true});
+  const writable = await handle.createWritable();
+  await writable.write(txt);
+  await writable.close();
+
+  popup.querySelector('.closeicon').click();
+};
+
 const fsObserver = {
   aobserver: null,
   apause: state => state === true ? 
@@ -1643,9 +1738,18 @@ const loadDir = async () => {
     fsObserver.aobserver.observe(_state.alignmentsdirHandle);
 
     document.getElementById('loader').classList.add('hidden');
+
+  if(window.xsltPolyfillReady) await window.xsltPolyfillReady();
+
     const firsted = document.querySelector('#edlist li');
     if(firsted)
       openBox(firsted);
+};
+const closeBlackout = e => {
+  const bl = document.querySelector('#blackout');
+  for(const kid of bl.children)
+    kid.classList.add('hidden');
+  bl.classList.add('hidden');
 };
 
 const init = () => {
@@ -1654,6 +1758,9 @@ const init = () => {
   document.getElementById('filelist').addEventListener('click',sidebar.click);
   document.getElementById('modified_warning').addEventListener('click',warnModifiedActions);
   document.getElementById('unsaved_warning').addEventListener('click',warnUnsavedActions);
+  const newedpopup = document.getElementById('new_edition');
+  newedpopup.querySelector('.closeicon').addEventListener('click',closeBlackout);
+  newedpopup.querySelector('.checklist').addEventListener('click',updateCheckboxes);
   const bc = new BroadcastChannel('matrix-editor');
   bc.onmessage = e => {
     if(e.data.state === 'saving')  {

@@ -49,11 +49,23 @@ label {
   width: 85%;
 }
 
+.optionlist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.optionlist > div {
+  display: flex;
+}
+
 input[type="text"] {
   flex-grow: 1;
+  /*
   height: 2rem;
   font-size: 1.2rem;
   padding: 0.5rem;
+  */
 }
 
 input[type="number"] {
@@ -91,6 +103,16 @@ details > :not(summary) {
 summary {
   font-size: 1.5rem;
   margin-bottom: 0.5rem;
+}
+.addnew {
+  display: flex;
+  justify-content: center;
+  background: rgba(255,255,255,0.2);
+  cursor: pointer;
+}
+.addnew:hover svg {
+  filter: drop-shadow(2px 2px 1px rgba(0,0,0,0.3));
+  fill: #ff9900;
 }
 
 .horizontal {
@@ -185,7 +207,7 @@ rt {
 }
 
 #xml-ids-box {
-  display: none;    
+  display: none;
 }
 #teifiles {
   opacity: 0;
@@ -208,10 +230,12 @@ button, label[for="teifiles"] {
 #file-input-box legend {
   display: none;
 }
+/*
 button:hover {
   background: #eeee99;
   border-color: #eeee99;
 }
+*/
 #startbutton {
   padding: 0.5rem;
   font-size: 1.2rem;
@@ -235,6 +259,8 @@ button:hover {
 
 .checklist {
   flex-grow: 1;
+  max-height: 85vh;
+  overflow: scroll;
 }
 
 #blackout {
@@ -249,6 +275,12 @@ button:hover {
   height: 100vh;
   background: none;
   backdrop-filter: blur(5px) brightness(60%) saturate(150%);
+  animation: fade-in 200ms;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 #blackout dialog {
@@ -474,7 +506,17 @@ iframe {
   border: 0;
 }
 
-.closeicon {
+span.closeicon {
+    cursor: pointer;
+}
+span.closeicon svg {
+    fill: rgba(133,133,133,0.8);
+}
+span.closeicon:hover svg {
+    fill: #ff9900;
+}
+
+li .closeicon {
   display: none;
   position: absolute;
   right: 0.5ch;
@@ -491,6 +533,47 @@ li:hover .closeicon {
   fill: #ff9900;
 }
 
+.popup {
+    display: flex;
+    height: fit-content;
+    width: fit-content;
+    /*min-height: 50%;*/
+    min-width: 50%;
+    max-height: 100vh;
+    max-width: 80%;
+    background: rgba(255,255,248,0.7);
+    padding: 1rem;
+    margin: 1rem;
+    font-size: 1.1rem;
+    flex-direction: column;
+    border-radius: 0.3rem;
+}
+.popup-header {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.popup button {
+    width: max-content;
+    padding: 0.5rem;
+    align-self: center;
+}
+.boxen {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: row;
+  height: calc(100% - 10ch);
+}
+
+.boxen > * {
+    flex-grow: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+fieldset {
+    background: white;
+}
 .hidden {
   display: none !important;
 }

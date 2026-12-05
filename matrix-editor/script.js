@@ -1945,6 +1945,8 @@ window.comboView = {
 		}
 	},
 	maininit: async () => {
+    if(window.xsltPolyfillReady) await window.xsltPolyfillReady();
+
 		const menu = document.getElementById('menu');
 		menu.addEventListener('mouseover', events.menuMouseover);
 		menu.addEventListener('mouseout', events.menuMouseout);
