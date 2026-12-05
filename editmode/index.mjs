@@ -270,6 +270,7 @@ const addEditButtons = (root,ids,xmlDoc,buttons=['edittext','editalign','updatea
 
 const addEditButton = (root,id,xmlDoc,buttons=['edittext','editalign','updatealign','updateapp']) => {
   const block = root.querySelector(`[id = "${id}"]`); 
+  const alignmentexists = buttons.length > 1 ? document.querySelector(`#alignlist li[data-blockid="${id}"]`) : undefined; // don't bother if not needed 
   const wideblock = block.closest('.wide');
   const editbar = document.createElement('div');
   editbar.className = 'editbuttons';
@@ -286,24 +287,34 @@ const addEditButton = (root,id,xmlDoc,buttons=['edittext','editalign','updateali
   if(buttons.includes('editalign')) {
     const editalign = document.createElement('button');
     editalign.textContent = 'edit alignment';
-    editalign.className = 'editalign';
-    editbar.append(editalign);
+    editalign.className = alignmentexists ? 'editalign' : 'editalign hidden';
     editbar.append(editalign);
   }
   if(buttons.includes('updatealign')) {
     const updatealign = document.createElement('button');
     updatealign.className = 'updatealign';
-    updatealign.textContent = 'update alignment';
+    updatealign.textContent = alignmentexists ? 'update alignment' : 'create alignment';
     editbar.append(updatealign);
   }
   if(buttons.includes('updateapp')) {
     const updateapp = document.createElement('button');
-    updateapp.className = 'updateapp';
+    updateapp.className = alignmentexists ? 'updateapp' : 'updateapp hidden';
     updateapp.textContent = 'update apparatus';
     editbar.append(updateapp);
   }
   (wideblock || block).append(editbar);
   editbar.addEventListener('click',editbarClick.bind(null,root,id,xmlDoc));
+};
+
+const updateEditButtons = (li,blocks) => {
+  const shadow = document.querySelector(`article.shadowbox[data-path="${li.dataset.path}"]`).shadowRoot;
+  for(const block of blocks) {
+    const lg = shadow.querySelector(`.text-block[id="${block}"]`);
+    const editbuttons = lg.querySelector('.editbuttons') || lg.parentNode.querySelector('.editbuttons');
+    editbuttons.querySelector('.editalign').classList.remove('hidden');
+    editbuttons.querySelector('.updateapp').classList.remove('hidden');
+    editbuttons.querySelector('.updatealign').textContent = 'update alignment';
+  }
 };
 
 const editbarClick = (root,id,xmlDoc,e) => {
@@ -1015,6 +1026,10 @@ const align = async (shadow, alltexts, e) =>  {
       spinnerdiv.classList.add('hidden');
       messagediv.textContent = `Done.`;
       sidebar.update('alignments');
+      const blocks = arr.map(o => o.block);
+      const loadededs = document.querySelectorAll('#edlist li.loaded');
+      for(const ed of loadededs)
+        updateEditButtons(ed,blocks);
       fsObserver.apause(false);
       setTimeout(() => shadow.querySelector('#aligner-popup .closeicon').click(),300);
       return;
