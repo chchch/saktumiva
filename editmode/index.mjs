@@ -372,8 +372,9 @@ const cleanSerialize = el => {
 const startEditor = (id,xmlDoc,e) => {
   let p = e.target.closest('.lg, p');
   let tb = p.querySelector('.text-block') || p;
-  const editbuttons = e.target.closest('.editbuttons');
-  editbuttons.classList.add('disabled');
+  const rootnode = e.target.getRootNode().querySelector('#recordcontainer');
+  rootnode.classList.add('editing');
+  //editbuttons.classList.add('disabled');
 
   const editdiv = document.createElement(tb.tagName.toLowerCase());
   editdiv.className = tb.className;
@@ -381,6 +382,7 @@ const startEditor = (id,xmlDoc,e) => {
   tb.classList.add('hidden');
   tb.after(editdiv);
 
+  const editbuttons = e.target.closest('.editbuttons');
   const block = xmlDoc.querySelector(`[*|id="${id}"]`);
   const xmltext = cleanSerialize(block);
   const cm = newMirror(editdiv,xmltext);
@@ -391,7 +393,7 @@ const startEditor = (id,xmlDoc,e) => {
   savebutton.addEventListener('click',saveEditor.bind(null,cm,block,editdiv,editbuttons));
   const cancelbutton = document.createElement('button');
   cancelbutton.append('cancel');
-  cancelbutton.addEventListener('click',cancelEditor.bind(null,cm,tb,editdiv,editbuttons));
+  cancelbutton.addEventListener('click',cancelEditor.bind(null,cm,tb,editdiv));
   buttondiv.append(savebutton, cancelbutton);
   editdiv.appendChild(buttondiv);
 };
@@ -439,13 +441,17 @@ const saveEditor = async (cm,block,editdiv,editbuttons,e) => {
   for(const b of newblock.querySelectorAll('.diplo'))
     b.classList.remove('diplo');
   addEditButton(shadow,newid,xmlDoc,buttonnames);
+  const rootnode = shadow.querySelector('#recordcontainer');
+  rootnode.classList.remove('editing');
 };
 
-const cancelEditor = (cm,tb,editdiv,editbuttons,e) => {
+const cancelEditor = (cm,tb,editdiv,e) => {
+  const rootnode = editdiv.getRootNode().querySelector('#recordcontainer');
   cm.destroy();
   editdiv.remove();
   tb.classList.remove('hidden');
-  editbuttons.classList.remove('disabled');
+  //editbuttons.classList.remove('disabled');
+  rootnode.classList.remove('editing');
 };
 
 const closePopup = (blackout,e) => {
@@ -588,7 +594,7 @@ button:not(.disabled):hover {
   background: rgb(245,245,238);
 }
 
-.editbuttons.disabled {
+/*.editbuttons.disabled*/ .editing .editbuttons {
   display: none;
 }
 
@@ -680,6 +686,7 @@ const startWitnessMode = (par,xmlDoc,path) => {
   const blocks = xmlDoc.querySelectorAll('text lg[*|id], text l[*|id], text p[*|id], text div[*|id]'); // TODO: add 'text head[*|id]'
   addEditButtons(par,[...blocks].map(b => b.getAttribute('xml:id')),xmlDoc,['edittext']);
 }
+
 const startEditMode = (par,xmlDoc,path) => {
   injectCSS(par);
   injectHTML(par,xmlDoc);
@@ -717,7 +724,7 @@ const startEditMode = (par,xmlDoc,path) => {
   addSaveButton(topbar,xmlDoc,path);
 
   par.firstChild.insertBefore(topbar, par.firstChild.firstChild);
-
+  /*
   const allchanges = {attributes: true, childList: true, subtree: true, characterData: true};
   const observer = new MutationObserver(() => {
     savebutton.classList.remove('disabled');
@@ -726,6 +733,7 @@ const startEditMode = (par,xmlDoc,path) => {
     setTimeout(() => observer.observe(xmlDoc.documentElement,allchanges), 1000);
   });
   observer.observe(xmlDoc.documentElement,allchanges);
+  */
 };
 
 const parseScript = el => {
