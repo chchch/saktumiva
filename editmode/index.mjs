@@ -1512,6 +1512,7 @@ const addNewEdition = async (popup, alltexts, e) => {
   }
   if(n > 0) filename = filename + n;
   
+  fsObserver.openNewEdition = true;
   const handle = await _state.dirHandle.getFileHandle(`${filename}.xml`, {create: true});
   const writable = await handle.createWritable();
   await writable.write(txt);
@@ -1526,6 +1527,7 @@ const fsObserver = {
     fsObserver.aobserver.disconnect(): 
     fsObserver.aobserver.observe(_state.alignmentsdirHandle),
   eobserver: null,
+  openNewEdition: false,
   epause: state => state === true ?
     fsObserver.eobserver.disconnect(): 
     fsObserver.eobserver.observe(_state.dirHandle),
@@ -1562,6 +1564,10 @@ fsObserver.editions = async (records, _) => {
         const obj = await maybeAddTo(record.changedHandle,'',_state.editions);
         const li = sidebar.makeListItem(path,obj);
         insertListItem(path, li, 'edlist', _state.editions);
+        if(fsObserver.openNewEdition === true) {
+          li.click();
+          fsObserver.openNewEdition = false;
+        }
       }
     }
     if(record.type === 'disappeared') {

@@ -44,7 +44,9 @@ const initViewer = async (el,page) => {
     preserveViewport: true,
     visibilityRatio: 1,
     //minZoomLevel: 1,
-    maxZoomLevel: 3,
+    maxZoomLevel: 10,
+    crossOriginPolicy: 'Anonymous',
+    maxZoomPixelRatio: 5,
     sequenceMode: true,
     tileSources: tiles,
     initialPage: page || 0
