@@ -3,14 +3,14 @@
 <?xml-model href="https://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" schematypens="http://relaxng.org/ns/structure/1.0" type="application/xml"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">
   <script xmlns="http://www.w3.org/1999/xhtml" src="./lib/js/xslt-polyfill.min.js"></script>
-  <teiHeader>
+  <teiHeader xml:lang="en">
     <fileDesc>
       <titleStmt>
         <title></title>
       </titleStmt>
       <publicationStmt><p>[Publication information]</p></publicationStmt>
       <sourceDesc>
-        <msDesc xml:lang="en">
+        <msDesc>
           <msIdentifier>
           </msIdentifier>
           <msContents>

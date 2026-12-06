@@ -266,9 +266,9 @@ const injectHTML = (root,xmlDoc) => {
   addEditButtons(root,[...blocks].map(b => b.getAttribute('xml:id')),xmlDoc);
 };
 
-const addEditButtons = (root,ids,xmlDoc,buttons=['edittext','editalign','updatealign','updateapp']) => { for(const id of ids) addEditButton(root,id,xmlDoc,buttons); };
+const addEditButtons = (root,ids,xmlDoc,buttons=['edittext','editnotes','editalign','updatealign','updateapp']) => { for(const id of ids) addEditButton(root,id,xmlDoc,buttons); };
 
-const addEditButton = (root,id,xmlDoc,buttons=['edittext','editalign','updatealign','updateapp']) => {
+const addEditButton = (root,id,xmlDoc,buttons=['edittext','editnotes','editalign','updatealign','updateapp']) => {
   const block = root.querySelector(`[id = "${id}"]`); 
   const alignmentexists = buttons.length > 1 ? document.querySelector(`#alignlist li[data-blockid="${id}"]`) : undefined; // don't bother if not needed 
   const wideblock = block.closest('.wide');
@@ -282,6 +282,12 @@ const addEditButton = (root,id,xmlDoc,buttons=['edittext','editalign','updateali
     const edittext = document.createElement('button');
     edittext.textContent = 'edit text';
     edittext.className = 'edittext';
+    editbar.append(edittext);
+  }
+  if(buttons.includes('editnotes')) {
+    const edittext = document.createElement('button');
+    edittext.textContent = 'edit notes';
+    edittext.className = 'editnotes';
     editbar.append(edittext);
   }
   if(buttons.includes('editalign')) {
@@ -321,6 +327,12 @@ const editbarClick = (root,id,xmlDoc,e) => {
   const edittext = e.target.closest('.edittext');
   if(edittext) {
     startEditor(id,xmlDoc,e);
+    return;
+  }
+
+  const editnotes = e.target.closest('.editnotes');
+  if(editnotes) {
+    startNoteEditor(id,xmlDoc,e);
     return;
   }
 
@@ -461,7 +473,130 @@ const cancelEditor = (cm,tb,editdiv,e) => {
   cm.destroy();
   editdiv.remove();
   tb.classList.remove('hidden');
+  for(const anchor of tb.querySelectorAll('span.anchor'))
+    delete anchor.dataset.anno;
+  tb.removeEventListener('mouseup',copyAnchorDeets);
+  const notes = tb.parentNode.querySelector('.apparatus-block .hiddennotes');
+  if(notes) {
+    while(notes.lastChild)
+      notes.after(notes.lastChild);
+    notes.remove();
+  }
   //editbuttons.classList.remove('disabled');
+  rootnode.classList.remove('editing');
+};
+
+const startNoteEditor = (id,xmlDoc,e) => {
+  const rootnode = e.target.getRootNode().querySelector('#recordcontainer');
+  rootnode.classList.add('editing');
+
+  const editbuttons = e.target.closest('.editbuttons');
+  const p = e.target.closest('.lg');
+  let ab = p.querySelector('.apparatus-block');
+  if(ab) {
+    const divider = ab.querySelector('hr.apparatus-divider');
+    if(divider) {
+      const hiddennotes = document.createElement('div');
+      hiddennotes.className = 'hiddennotes hidden';
+      while(divider.nextSibling)
+        hiddennotes.appendChild(divider.nextSibling);
+      divider.after(hiddennotes);
+    }
+  }
+
+  const tb = p.querySelector('.text-block');
+  const editdiv = document.createElement('div');
+  editdiv.setAttribute('lang','en');
+  editdiv.appendChild(document.createElement('hr'));
+  tb.appendChild(editdiv);
+  for(const anchor of tb.querySelectorAll('span.anchor'))
+    anchor.dataset.anno = anchor.id;
+  tb.addEventListener('mouseup',copyAnchorDeets);
+
+  const oldnotes = [1,2,3,4].map(n => xmlDoc.querySelector(`standOff[corresp="#${id}"][type="notes${n}"]`)).filter(n => n);
+  let xmltext = oldnotes.reduce((acc, cur) =>  acc + cleanSerialize(cur) + '\n','');
+  if(xmltext === '')
+    xmltext = `<standOff corresp="#${id}" type="notes1">\n\n</standOff>`;
+
+  const cm = newMirror(editdiv,xmltext,'notes');
+  const buttondiv = document.createElement('div');
+  buttondiv.className = 'cmbuttons';
+  const savebutton = document.createElement('button');
+  savebutton.append('preview');
+  savebutton.addEventListener('click',saveNoteEditor.bind(null,cm,oldnotes,id,xmlDoc,editdiv,editbuttons));
+  const cancelbutton = document.createElement('button');
+  cancelbutton.append('cancel');
+  cancelbutton.addEventListener('click',cancelEditor.bind(null,cm,tb,editdiv));
+  buttondiv.append(savebutton, cancelbutton);
+  editdiv.appendChild(buttondiv);
+};
+
+const copyAnchorDeets = async e => {
+  const anchor = e.target.closest('span.anchor');
+  if(!anchor) return;
+  
+  const tBox = document.createElement('div');
+  tBox.id = 'tooltip';
+  e.target.getRootNode().appendChild(tBox);
+  const yCoord = e.clientY || e.changedTouches[0].clientY;
+  const xCoord = e.clientX || e.changedTouches[0].clientX;
+  tBox.style.top = (yCoord + 10) + 'px';
+  tBox.style.left = (xCoord + 1) + 'px';
+
+  const notexml = `<note xml:lang="en" target="#${anchor.id}"> </note>`;
+  try {
+    await navigator.clipboard.writeText(notexml);
+    tBox.append('Copied!');
+  } catch {
+    tBox.append('Couldn\'t copy to clipboard.');
+  }
+  setTimeout(() => tBox.remove(),300);
+};
+
+const saveNoteEditor = async (cm,oldnotes,id,xmlDoc,editdiv,editbuttons,e) => {
+  const str = `<TEI xmlns="http://www.tei-c.org/ns/1.0">${cm.state.doc.text.join('\n')}</TEI>`;
+  const shadow = e.target.getRootNode();
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(str,'text/xml');
+  const parsererror = parsed.querySelector('parsererror');
+  if(parsererror) {
+    alert(parsererror.textContent);
+    return;
+  }
+  for(const el of parsed.documentElement.children) {
+    if(el.nodeName !== 'standOff') {
+      alert(`<${el.nodeName}> is not allowed here. Only <standOff> elements can be used.`);
+      return;
+    }
+    const corresp = el.getAttribute('corresp') || 'empty';
+    if(corresp !== `#${id}`) {
+      alert(`The corresp attribute should be #${id}, not ${corresp}.`);
+      return;
+    }
+    const type = el.getAttribute('type') || 'empty';
+    if(!['notes1','notes2','notes3','notes4'].includes(type)) {
+      alert(`The type attribute must be notes1, notes2, notes3, or notes4 (not ${type}).`);
+      return;
+    }
+  }
+  const buttonnames = [...editbuttons.querySelectorAll('button')].map(b => b.className);
+  for(const newel of parsed.querySelectorAll(':scope > standOff')) {
+    const adopted = xmlDoc.adoptNode(newel);
+    if(oldnotes.length > 0)
+      oldnotes[0].after(adopted);
+    else
+      xmlDoc.documentElement.appendChild(adopted);
+  }
+  for(const oldnote of oldnotes)
+    oldnote.remove();
+  editdiv.remove();
+  cm.destroy();
+  await previewBlocks(shadow,xmlDoc,[id],{mode: null});
+  const newblock = shadow.querySelector(`[id = "${id}"]`); 
+  for(const b of newblock.querySelectorAll('.diplo'))
+    b.classList.remove('diplo');
+  addEditButton(shadow,id,xmlDoc,buttonnames);
+  const rootnode = shadow.querySelector('#recordcontainer');
   rootnode.classList.remove('editing');
 };
 
