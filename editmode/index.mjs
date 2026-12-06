@@ -1477,7 +1477,7 @@ const addNewEdition = async (popup, alltexts, e) => {
   const res = await fetch('./editiontemplate.xml');
   const data = await res.text();
   const xmlDoc = (new DOMParser()).parseFromString(data, 'text/xml');
-  const newsiglum = popup.querySelector('#edition-siglum').value.trim()
+  const newsiglum = popup.querySelector('#edition-siglum').value.trim();
   xmlDoc.documentElement.setAttribute('n',newsiglum);
   xmlDoc.querySelector('titleStmt title').textContent = popup.querySelector('#edition-title').value.trim();
 
@@ -1503,7 +1503,7 @@ const addNewEdition = async (popup, alltexts, e) => {
   }
   const txt = serializer.serializeToString(xmlDoc);
 
-  let filename = newsiglum;
+  let filename = popup.querySelector('#edition-filename').value.trim();
   let existing = await _state.dirHandle.getFileHandle(`${filename}.xml`).catch(() => null);
   let n = 0;
   while(existing !== null) {
