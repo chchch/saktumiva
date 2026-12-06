@@ -542,8 +542,8 @@ const copyAnchorDeets = async e => {
   const xCoord = e.clientX || e.changedTouches[0].clientX;
   tBox.style.top = (yCoord + 10) + 'px';
   tBox.style.left = (xCoord + 1) + 'px';
-
-  const notexml = `<note xml:lang="en" target="#${anchor.id}"> </note>`;
+  const lang = anchor.getRootNode().querySelector('section[data-teiname="teiHeader"]')?.lang || 'en';
+  const notexml = `<note xml:lang="${lang}" target="#${anchor.id}"> </note>`;
   try {
     await navigator.clipboard.writeText(notexml);
     tBox.append('Copied!');
