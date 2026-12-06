@@ -1843,65 +1843,77 @@ const parseJson = str => {
 };
 
 const loadDir = async () => {
-    _state.dirHandle = await window.showDirectoryPicker({mode: 'readwrite'});
+  _state.dirHandle = await window.showDirectoryPicker({mode: 'readwrite'});
 
-    document.querySelector('#startbutton').classList.add('hidden');
-    document.querySelector('#initialspinner').classList.remove('hidden');
+  document.querySelector('#startbutton').classList.add('hidden');
+  document.querySelector('#initialspinner').classList.remove('hidden');
 
-    _state.configHandle = await _state.dirHandle.getFileHandle('saktumiva.config.json',{create: true});
-    await Prefs.load(_state.configHandle);
+  _state.configHandle = await _state.dirHandle.getFileHandle('saktumiva.config.json',{create: true});
+  await Prefs.load(_state.configHandle);
 
-    if(_state.witnessesdirs.includes('.')) _state.witnessesdirHandles.push(_state.dirHandle);
-    // TODO: switch to Promise.all
+  if(_state.witnessesdirs.includes('.')) _state.witnessesdirHandles.push(_state.dirHandle);
+  // TODO: switch to Promise.all
 
-    for await(const entry of _state.dirHandle.values()) {
+  for await(const entry of _state.dirHandle.values()) {
 
-      if(entry.kind === 'file') {
-        if(_state.editionfiles.length > 0) {
-          if(_state.editionfiles.includes(entry.name))
-            await maybeAddTo(entry,'',_state.editions);
-          else if(_state.witnessesdirs.includes('.')) {
-            await maybeAddTo(entry,'',_state.witnesses);
-          }
-        }
-        else
+    if(entry.kind === 'file') {
+      if(_state.editionfiles.length > 0) {
+        if(_state.editionfiles.includes(entry.name))
           await maybeAddTo(entry,'',_state.editions);
+        else if(_state.witnessesdirs.includes('.')) {
+          await maybeAddTo(entry,'',_state.witnesses);
+        }
       }
-
-      if(entry.kind === 'directory' && _state.witnessesdirs.includes(entry.name)) {
-        _state.witnessesdirHandles.push(entry);
-        for await(const witness of entry.values())
-          await maybeAddTo(witness,entry.name + '/',_state.witnesses);
-      }
-      if(entry.kind === 'directory' && entry.name === _state.alignmentsdir) {
-        _state.alignmentsdirHandle = entry;
-        for await(const alignment of entry.values())
-          await maybeAddTo(alignment,_state.alignmentsdir + '/',_state.alignments,'teiCorpus');
-      }
-    }
-    sidebar.update();
-    sidebar.show();
-
-    fsObserver.eobserver = new FileSystemObserver(fsObserver.editions);
-    fsObserver.eobserver.observe(_state.dirHandle);
-    for(const handle of _state.witnessesdirHandles) {
-      const obs = new FileSystemObserver(fsObserver.witnesses);
-      obs.observe(handle);
-      fsObserver.wobservers.push([obs,handle]);
+      else
+        await maybeAddTo(entry,'',_state.editions);
     }
 
-    if(!_state.alignmentsdirHandle)
-      _state.alignmentsdirHandle = await _state.dirHandle.getDirectoryHandle('alignments', {create: true});
-    fsObserver.aobserver = new FileSystemObserver(fsObserver.alignments);
-    fsObserver.aobserver.observe(_state.alignmentsdirHandle);
+    if(entry.kind === 'directory' && _state.witnessesdirs.includes(entry.name)) {
+      _state.witnessesdirHandles.push(entry);
+      for await(const witness of entry.values())
+        await maybeAddTo(witness,entry.name + '/',_state.witnesses);
+    }
+    if(entry.kind === 'directory' && entry.name === _state.alignmentsdir) {
+      _state.alignmentsdirHandle = entry;
+      for await(const alignment of entry.values())
+        await maybeAddTo(alignment,_state.alignmentsdir + '/',_state.alignments,'teiCorpus');
+    }
+  }
+  sidebar.update();
+  sidebar.show();
 
-    document.getElementById('loader').classList.add('hidden');
+  fsObserver.eobserver = new FileSystemObserver(fsObserver.editions);
+  fsObserver.eobserver.observe(_state.dirHandle);
+  for(const handle of _state.witnessesdirHandles) {
+    const obs = new FileSystemObserver(fsObserver.witnesses);
+    obs.observe(handle);
+    fsObserver.wobservers.push([obs,handle]);
+  }
+
+  if(!_state.alignmentsdirHandle)
+    _state.alignmentsdirHandle = await _state.dirHandle.getDirectoryHandle('alignments', {create: true});
+  fsObserver.aobserver = new FileSystemObserver(fsObserver.alignments);
+  fsObserver.aobserver.observe(_state.alignmentsdirHandle);
+
+  const bc = new BroadcastChannel('matrix-editor');
+  bc.onmessage = e => {
+    if(e.data.state === 'saving')  {
+      fsObserver.apause(true);
+    }
+    if(e.data.state === 'saved') {
+      fsObserver.apause(false);
+    }
+  }
+
+  document.getElementById('loader').classList.add('hidden');
 
   if(window.xsltPolyfillReady) await window.xsltPolyfillReady();
 
     const firsted = document.querySelector('#edlist li');
     if(firsted)
       openBox(firsted);
+
+  window.addEventListener('beforeunload',e => e.preventDefault());
 };
 const closeBlackout = e => {
   const bl = document.querySelector('#blackout');
@@ -1919,15 +1931,6 @@ const init = () => {
   const newedpopup = document.getElementById('new_edition');
   newedpopup.querySelector('.closeicon').addEventListener('click',closeBlackout);
   newedpopup.querySelector('.checklist').addEventListener('click',updateCheckboxes);
-  const bc = new BroadcastChannel('matrix-editor');
-  bc.onmessage = e => {
-    if(e.data.state === 'saving')  {
-      fsObserver.apause(true);
-    }
-    if(e.data.state === 'saved') {
-      fsObserver.apause(false);
-    }
-  }
 };
 
 window.addEventListener('load',init);
