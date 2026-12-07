@@ -1520,7 +1520,7 @@ const addNewEdition = async (popup, alltexts, e) => {
   await writable.close();
   const addobj = await maybeAddTo(handle,'',_state.editions);
   const li = sidebar.makeListItem(`${filename}.xml`,addobj);
-  insertListItem(`${filename.xml}`, li, 'edlist', _state.editions);
+  insertListItem(`${filename}.xml`, li, 'edlist', _state.editions);
   li.click();
   fsObserver.epause(false);
 
