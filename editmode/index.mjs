@@ -1511,12 +1511,18 @@ const addNewEdition = async (popup, alltexts, e) => {
     existing = await _state.dirHandle.getFileHandle(`${filename + n}.xml`).catch(() => null);
   }
   if(n > 0) filename = filename + n;
-  
-  fsObserver.openNewEdition = true;
+
+  //fsObserver.openNewEdition = true;
+  fsObserver.epause(true);
   const handle = await _state.dirHandle.getFileHandle(`${filename}.xml`, {create: true});
   const writable = await handle.createWritable();
   await writable.write(txt);
   await writable.close();
+  const addobj = await maybeAddTo(handle,'',_state.editions);
+  const li = sidebar.makeListItem(`${filename}.xml`,addobj);
+  insertListItem(`${filename.xml}`, li, 'edlist', _state.editions);
+  li.click();
+  fsObserver.epause(false);
 
   popup.querySelector('.closeicon').click();
 };
@@ -1527,7 +1533,7 @@ const fsObserver = {
     fsObserver.aobserver.disconnect(): 
     fsObserver.aobserver.observe(_state.alignmentsdirHandle),
   eobserver: null,
-  openNewEdition: false,
+  //openNewEdition: false,
   epause: state => state === true ?
     fsObserver.eobserver.disconnect(): 
     fsObserver.eobserver.observe(_state.dirHandle),
@@ -1564,10 +1570,12 @@ fsObserver.editions = async (records, _) => {
         const obj = await maybeAddTo(record.changedHandle,'',_state.editions);
         const li = sidebar.makeListItem(path,obj);
         insertListItem(path, li, 'edlist', _state.editions);
+        /*
         if(fsObserver.openNewEdition === true) {
           li.click();
           fsObserver.openNewEdition = false;
         }
+        */
       }
     }
     if(record.type === 'disappeared') {
