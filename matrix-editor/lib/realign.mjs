@@ -216,10 +216,11 @@ const realign = (toadd,ignoresigla,opts) => {
       t.text.map(tt => {return {norm: tt};})
     };
   });
-
   const filtersmap = new Map(toadd.map(t => [t.siglum,t.filters]));
 
-  const configfunc = opts.tokenization === 'character' ? 'character' :
+  const configfunc = opts.tokenization === 'character' ? 
+      'character' :
+      opts.tokenization === 'unigrapheme' ? 'character' :
       opts.recursive ? 'arr' : 'arr_simple';
   const revisedsigla = new Set(toaddobjs.map(t => t.siglum)); 
   const [fromscript,toscript,charset] = opts.lang === 'bo' ? 
