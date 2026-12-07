@@ -1889,17 +1889,17 @@ const loadDir = async () => {
   sidebar.show();
 
   fsObserver.eobserver = new FileSystemObserver(fsObserver.editions);
-  fsObserver.eobserver.observe(_state.dirHandle);
+  fsObserver.eobserver.observe(_state.dirHandle).catch(err => console.log(err));
   for(const handle of _state.witnessesdirHandles) {
     const obs = new FileSystemObserver(fsObserver.witnesses);
-    obs.observe(handle);
+    obs.observe(handle).catch(err => console.log(err));
     fsObserver.wobservers.push([obs,handle]);
   }
 
   if(!_state.alignmentsdirHandle)
     _state.alignmentsdirHandle = await _state.dirHandle.getDirectoryHandle('alignments', {create: true});
   fsObserver.aobserver = new FileSystemObserver(fsObserver.alignments);
-  fsObserver.aobserver.observe(_state.alignmentsdirHandle);
+  fsObserver.aobserver.observe(_state.alignmentsdirHandle).catch(err => console.log(err));
 
   const bc = new BroadcastChannel('matrix-editor');
   bc.onmessage = e => {
