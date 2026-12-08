@@ -1266,6 +1266,7 @@ const collate = async (xmlDoc,e) => {
   };
   Prefs.collate.save(filename,popup);
   const blocklist = await doCollate(xmlDoc,shadow,alignments,popup,opts);
+  renumberNotes(shadow);
   addEditButtons(shadow,blocklist,xmlDoc);
 };
 
