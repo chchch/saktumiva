@@ -11,6 +11,7 @@ import Sanscript from '../lib/sanscript.mjs';
 import Realigner from '../matrix-editor/lib/realign.mjs';
 import { exportLaTeX } from '../lib/export.mjs';
 import newMirror from './cmwrapper.mjs';
+import { renumberNotes } from '../tst/js/apparatus.mjs';
 
 const _state = {
   dirHandle: null,
@@ -460,11 +461,13 @@ const saveEditor = async (cm,block,editdiv,editbuttons,e) => {
   editdiv.remove();
   cm.destroy();
   await previewBlocks(shadow,xmlDoc,[newid],{mode: null});
+  renumberNotes(shadow);
   const newblock = shadow.querySelector(`[id = "${newid}"]`); 
   for(const b of newblock.querySelectorAll('.diplo'))
     b.classList.remove('diplo');
   addEditButton(shadow,newid,xmlDoc,buttonnames);
   const rootnode = shadow.querySelector('#recordcontainer');
+  TSTViewer.processMarkers(rootnode);
   rootnode.classList.remove('editing');
 };
 
@@ -592,6 +595,7 @@ const saveNoteEditor = async (cm,oldnotes,id,xmlDoc,editdiv,editbuttons,e) => {
   editdiv.remove();
   cm.destroy();
   await previewBlocks(shadow,xmlDoc,[id],{mode: null});
+  renumberNotes(shadow);
   const newblock = shadow.querySelector(`[id = "${id}"]`); 
   for(const b of newblock.querySelectorAll('.diplo'))
     b.classList.remove('diplo');
