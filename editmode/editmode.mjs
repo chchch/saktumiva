@@ -54,7 +54,7 @@ const injectCSS = () => {
 #editblackout {
     z-index: 10;
     position: fixed;
-    display: none;
+    display: flex;
     align-items: center;
     justify-content: center;
     left: 0;
@@ -127,6 +127,9 @@ button:hover {
     margin-left: -5px;
     padding-left: 5px;
 }
+.hidden {
+  display: none !important;
+}
 `
     );
     document.head.appendChild(style);
@@ -141,6 +144,7 @@ const closePopup = () => {
 const injectHTML = async () => {
     const blackout = document.createElement('div');
     blackout.id = 'editblackout';
+    blackout.classList.add('hidden');
     const shadowRoot = blackout.attachShadow({mode: 'open'});
     shadowRoot.innerHTML = popupHTML;
 
