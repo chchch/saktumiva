@@ -6,12 +6,13 @@ import { processFile, findSplitfunc, filterTexts, postProcess, findBlocks, pickB
 import { handleToXML } from './utils.mjs';
 import { appendList, acPcButtons, updateCheckboxes, uncheckType, populateFilters, languageSpecificOptions } from '../lib/uiutils.mjs';
 import { alignPreflight } from '../lib/alignui.mjs';
-import {doCollate, previewBlocks} from '../lib/collateui.mjs';
+import {doCollate, previewBlocks, previewHeader} from '../lib/collateui.mjs';
 import Sanscript from '../lib/sanscript.mjs';
 import Realigner from '../matrix-editor/lib/realign.mjs';
 import { exportLaTeX } from '../lib/export.mjs';
 import newMirror from './cmwrapper.mjs';
 import { renumberNotes } from '../tst/js/apparatus.mjs';
+import xmlFormat from '../lib/xml-formatter.mjs';
 
 const _state = {
   dirHandle: null,
@@ -423,7 +424,7 @@ const startEditor = (id,xmlDoc,e) => {
 };
 
 const saveEditor = async (cm,block,editdiv,editbuttons,e) => {
-  const str = `<TEI xmlns="http://www.tei-c.org/ns/1.0">${cm.state.doc.text.join('\n')}</TEI>`;
+  const str = `<TEI xmlns="http://www.tei-c.org/ns/1.0">${cm.state.doc.toString()}</TEI>`;
   const blockid = block.getAttribute('xml:id');
   const xmlDoc = block.ownerDocument; 
   const shadow = e.target.getRootNode();
@@ -557,7 +558,7 @@ const copyAnchorDeets = async e => {
 };
 
 const saveNoteEditor = async (cm,oldnotes,id,xmlDoc,editdiv,editbuttons,e) => {
-  const str = `<TEI xmlns="http://www.tei-c.org/ns/1.0">${cm.state.doc.text.join('\n')}</TEI>`;
+  const str = `<TEI xmlns="http://www.tei-c.org/ns/1.0">${cm.state.doc.toString()}</TEI>`;
   const shadow = e.target.getRootNode();
   const parser = new DOMParser();
   const parsed = parser.parseFromString(str,'text/xml');
@@ -856,6 +857,12 @@ const startEditMode = (par,xmlDoc,path) => {
   editbutton.append('Update apparatus');
   topbar.appendChild(editbutton);
   editbutton.addEventListener('click',editApp.bind(null,{par: par, doc: xmlDoc}));
+
+  const headerbutton = document.createElement('button');
+  headerbutton.id = 'button_headerbutton';
+  headerbutton.append('Edit metadata');
+  topbar.appendChild(headerbutton);
+  headerbutton.addEventListener('click',editHeader.bind(null,{par: par, doc: xmlDoc}));
 
   const exportbutton = document.createElement('button');
   exportbutton.id = 'button_exportbutton';
@@ -1294,6 +1301,48 @@ const checkAlignment = (alignfile, todo) => {
   }
   if(skipall) todo.skip = true;
   if(toremove.length > 0) todo.remove = toremove;
+};
+
+const editHeader = (opts,e) => {
+  const blackout = opts.par.querySelector('#editblackout');
+  blackout.classList.remove('hidden');
+  const popup = blackout.shadowRoot.querySelector('#header-popup');
+  popup.classList.remove('hidden');
+  const headerxml = xmlFormat(cleanSerialize(opts.doc.querySelector('teiHeader')),{indentation: '  ',collapseContent: true, lineSeparator: '\n'});
+  const editbox = popup.querySelector('#headereditbox');
+  editbox.replaceChildren();
+  const cm = newMirror(editbox,headerxml);
+  const updatebutton = document.createElement('button');
+  updatebutton.textContent = 'Update';
+  updatebutton.id = 'updateheaderbutton';
+  popup.querySelector('#updateheaderbutton').replaceWith(updatebutton);
+  updatebutton.addEventListener('click',updateHeader.bind(null,cm,opts.doc));
+};
+
+const updateHeader = async (cm,xmlDoc,e) => {
+  const str = `<TEI xmlns="http://www.tei-c.org/ns/1.0">${cm.state.doc.toString()}</TEI>`;
+  const shadow = e.target.getRootNode();
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(str,'text/xml');
+  const parsererror = parsed.querySelector('parsererror');
+  if(parsererror) {
+    alert(parsererror.textContent);
+    return;
+  }
+  const newel = parsed.documentElement.firstElementChild;
+  if(newel !== parsed.documentElement.lastElementChild) {
+    alert('Only one root element is allowed.');
+    return;
+  }
+  if(newel.nodeName !== 'teiHeader') {
+    alert('Root element must be <teiHeader>.');
+    return;
+  }
+  xmlDoc.querySelector('teiHeader').replaceWith(xmlDoc.adoptNode(newel));
+  cm.destroy();
+  const popup = e.target.closest('.popup'); // e.target changes after previewHeader somehow
+  await previewHeader(shadow,xmlDoc,{mode: null});
+  popup.querySelector('.closeicon').click();
 };
 
 const editApp = (opts,e) => {
