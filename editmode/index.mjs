@@ -585,6 +585,7 @@ const saveNoteEditor = async (cm,oldnotes,id,xmlDoc,editdiv,editbuttons,e) => {
   }
   const buttonnames = [...editbuttons.querySelectorAll('button')].map(b => b.className);
   for(const newel of parsed.querySelectorAll(':scope > standOff')) {
+    if(newel.textContent.trim() === '') continue;
     const adopted = xmlDoc.adoptNode(newel);
     if(oldnotes.length > 0)
       oldnotes[0].after(adopted);
