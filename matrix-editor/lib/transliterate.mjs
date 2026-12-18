@@ -1,6 +1,15 @@
 //import { Transliterate } from 'https://tst-project.github.io/lib/js/transliterate.mjs';
 import Sanscript from '../../lib/sanscript.mjs';
 
+// Sanscript's 'iast' scheme has short e and o (ē and ō are the long vowels) and ḷ as a consonant.
+// Sanskrit e and o are always long, and ḷ after a consonant and not before a vowel is the vowel l̥ (kḷpta).
+// As in lib/transliterate-min.mjs.
+const sanskritVowels = (str,script) => script === 'tamil' ? str :
+    str.replace(/(?<=[kgṅcjñṭḍṇtdnpbmyrlvśṣsh])ḷ(?![aāiīuūeēoōṛṝ])/g,'l̥')
+       .replace(/ḹ/g,'l̥̄')
+       .replace(/e/g,'ē')
+       .replace(/o(?![ṁḿ])/g,'ō');
+
 const changeScript = function(orignode,script,placeholder = false,cur_lang = 'sa') {
     //const func = Transliterate.to[script];
     const node = orignode.cloneNode(true);
@@ -16,7 +25,7 @@ const changeScript = function(orignode,script,placeholder = false,cur_lang = 'sa
                 if(cur_lang !== 'sa')
                     continue;
                 else
-                    kid.data = Sanscript.t(kid.data.toLowerCase(),'iast',script);
+                    kid.data = Sanscript.t(sanskritVowels(kid.data.toLowerCase(),script),'iast',script);
             }
             else if(kid.hasChildNodes()) {
                 let kidlang = kid.getAttribute('lang') || cur_lang;
