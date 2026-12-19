@@ -94,7 +94,7 @@ const edit = {
       }
       case 'ArrowUp': {
         const tr = e.target.closest('tr');
-        if(!tr.previousElementSibling || tr.previousElementSiblong.className === 'header') return;
+        if(!tr.previousElementSibling || tr.previousElementSibling.className === 'header') return;
 
         e.preventDefault();
         edit.editCell.finish(e);
