@@ -4,7 +4,7 @@ import tagsToIgnore from '../lib/tagfilters.mjs';
 import JSZip from '../lib/jszip.mjs';
 import { processFile, preProcess, groupBySpace, findSplitfunc } from '../lib/collate.mjs';
 import { parseString, readOne } from '../lib/browserutils.mjs';
-import guideTree from '../lib/tree.mjs';
+import { guideTree } from '../lib/tree.mjs';
 import { appendList, updateCheckboxes, uncheckType } from '../lib/uiutils.mjs';
 
 const _state = {

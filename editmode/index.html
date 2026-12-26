@@ -37,6 +37,13 @@
               <summary>alignments</summary>
               <ul id="alignlist"></ul>
             </details>
+            <details>
+              <summary>trees</summary>
+              <ul id="treelist"></ul>
+              <div class="addnew">
+                <svg height="1rem" width="1rem" xmlns="http://www.w3.org/2000/svg" version="1.1" x="0px" y="0px" viewBox="0 0 100 100"><g transform="translate(0,-952.36218)"><path d="m 50,978.36217 c -2.7615,0 -5,2.2386 -5,5 l 0,14 -14,0 c -2.7614,0 -5,2.2385 -5,5.00003 0,2.7615 2.2386,5 5,5 l 14,0 0,14 c 0,2.7614 2.2385,5 5,5 2.7615,0 5,-2.2386 5,-5 l 0,-14 14,0 c 2.7614,0 5,-2.2385 5,-5 0,-2.76153 -2.2386,-5.00003 -5,-5.00003 l -14,0 0,-14 c 0,-2.7614 -2.2385,-5 -5,-5 z" style="text-indent:0;text-transform:none;direction:ltr;block-progression:tb;baseline-shift:baseline;enable-background:accumulate;" fill-opacity="1" stroke="none" marker="none" display="inline" overflow="visible"></path></g></svg>
+              </div>
+            </details>
           </div>
           <div id="filelist-toggler">
           <div id="filelist-toggler-button"></div>
@@ -89,6 +96,31 @@
         </div>
         <div id="new-edition-button" style="display: flex; height: min-content; flex-direction: row; flex-grow: 0; justify-content: center; align-items: center; gap: 1em; margin: 1ch"></div>
         <fieldset class="options">
+        </fieldset>
+      </div>
+      <div id="new_tree" class="popup hidden">
+        <div class="popup-header">
+            <span class="closeicon">
+              <svg height="1rem" width="1rem" xmlns="http://www.w3.org/2000/svg" version="1.1" style="shape-rendering: geometricprecision; image-rendering: optimizequality;" viewBox="0 0 847 847" x="0px" y="0px" fill-rule="evenodd" clip-rule="evenodd"><g><path class="fil0" d="M423 272l217 -217c99,-99 251,53 151,152l-216 216 216 217c100,99 -52,251 -151,151l-217 -216 -216 216c-99,100 -251,-52 -152,-151l217 -217 -217 -216c-99,-99 53,-251 152,-152l216 217z"></path></g></svg>
+            </span>
+        </div>
+        <div class="boxen">
+          <fieldset id="tree-sigla-box">
+            <legend>Sigla to include</legend>
+            <div class="checklist"></div>
+          </fieldset>
+          <fieldset id="alignment-files-box">
+            <legend>Alignments to include</legend>
+            <div class="checklist"></div>
+          </fieldset>
+        </div>
+        <div id="new-tree-button" style="display: flex; height: min-content; flex-direction: column; flex-grow: 0; justify-content: center; align-items: center; gap: 1em; margin: 1ch"></div>
+        <fieldset class="options" style="display: flex">
+          <legend>Options</legend>
+          <div><label for="tree-filename">Filename</label> <input id="tree-filename" type="text" value="tree1"/></div>
+          <div><label for="tree-description">Description</label> <input id="tree-description" type="text" value="neighbour-joining tree"/></div>
+          <div><label for="maxgapsize">Ignore gap sites longer than</label> <input id="maxgapsize" type="number" value="15"/> tokens</div>
+          <div><input type="checkbox" id="parsimonyonly"/><label for="parsimonyonly">Parsimony informative sites only</label></div>
         </fieldset>
       </div>
     </div>

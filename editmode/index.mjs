@@ -1,9 +1,10 @@
 import popupHTML from './editmode.html.mjs';
+import popupCSS from './editmode.css' with { type: 'css' };
 import { TSTViewer } from '../tst/js/tst.mjs';
 import AlignmentViewer from '../tst/js/alignment.mjs';
 import { shadowpreview } from './shadowpreview.mjs';
 import { processFile, findSplitfunc, filterTexts, postProcess, findBlocks, pickBlockReading } from '../lib/collate.mjs';
-import { handleToXML } from './utils.mjs';
+import { handleToXML, xmlString, xmlAttribute, sanitizeFilename } from '../lib/xmlutils.mjs';
 import { appendList, acPcButtons, updateCheckboxes, uncheckType, populateFilters, languageSpecificOptions } from '../lib/uiutils.mjs';
 import { alignPreflight } from '../lib/alignui.mjs';
 import {doCollate, previewBlocks, previewHeader} from '../lib/collateui.mjs';
@@ -13,6 +14,10 @@ import { exportLaTeX } from '../lib/export.mjs';
 import newMirror from './cmwrapper.mjs';
 import { renumberNotes } from '../tst/js/apparatus.mjs';
 import xmlFormat from '../lib/xml-formatter.mjs';
+import Patristic from '../lib/patristic.mjs';
+import { fixNegativeLengths, toNeXML } from '../lib/tree.mjs';
+import archaeopteryx from './archaeopteryx.mjs';
+import onChange from './onchange.mjs';
 
 const _state = {
   dirHandle: null,
@@ -25,6 +30,9 @@ const _state = {
   alignments: new Map(),
   alignmentsdir: 'alignments',
   alignmentsdirHandle: null,
+  trees: new Map(),
+  treesdir: 'trees',
+  treesdirHandle: null,
   //alltexts: null
 };
 
@@ -69,12 +77,15 @@ sidebar.click = (e,params) => {
     }
   }
 
-  if(e.target.closest('.addnew')) // TODO: also for witnesses
-    newEditionPopup();
+  if(e.target.closest('.addnew')) {// TODO: also for witnesses
+    const deets = e.target.closest('details');
+    if(deets.querySelector('#edlist')) newEditionPopup();
+    if(deets.querySelector('#treelist')) newTreePopup();
+  }
 };
 
 const findListType = li => {
-  const maplist = new Map([ ['edlist',_state.editions],['witlist',_state.witnesses],['alignlist',_state.alignments] ]);
+  const maplist = new Map([ ['edlist',_state.editions],['witlist',_state.witnesses],['alignlist',_state.alignments],['treelist',_state.trees] ]);
   const listname = li.closest('[id]').id;
   return maplist.get(listname);
 };
@@ -100,6 +111,8 @@ const openBox = async (li,params) => {
     li.prepend(loader);
     if(type === _state.alignments)
       startMatrixEditor(li.dataset.path);
+    else if(type === _state.trees)
+      startTreeViewer(li.dataset.path);
     else
       await displayFile(type,li.dataset.path,params);
     li.classList.remove('loading');
@@ -159,7 +172,164 @@ const startMatrixEditor = path => {
   iframe.src = `../matrix-editor/index.html?uuid=${uuid}`; 
   host.appendChild(iframe);
   document.querySelector('article').appendChild(host);
-  //host.style.display = 'flex';
+  host.classList.remove('hidden');
+};
+
+const replaceTree = (nexml,obj,name,rooted=false) => {
+  const NEXMLNS = 'http://www.nexml.org/2009';
+  const otublock = nexml.querySelector('otus');
+  otublock.replaceChildren();
+  const treeblock = nexml.querySelector(`tree[label="${name}"]`);
+  for(const oldel of treeblock.querySelectorAll('node, edge'))
+    oldel.remove();
+  for(const node of obj.nodes) {
+    const nodeel = nexml.createElementNS(NEXMLNS,'node');
+    nodeel.setAttribute('id',node.id);
+    if(rooted && node.root) nodeel.setAttribute('root','true');
+
+    if(node.hasOwnProperty('label')) {
+      nodeel.setAttribute('label',node.label);
+      const otu = nexml.createElementNS(NEXMLNS,'otu');
+      otu.setAttribute('id',node.id);
+      otu.setAttribute('label',node.label);
+      otublock.appendChild(otu);
+    }
+    treeblock.appendChild(nodeel); 
+  }
+  for(const [i,edge] of obj.edges.entries()) {
+    const edgeel = nexml.createElementNS(NEXMLNS,'edge');
+    edgeel.setAttribute('source',edge.source);
+    edgeel.setAttribute('target',edge.target);
+    edgeel.setAttribute('id','edge' + i);
+    edgeel.setAttribute('length',edge.length);
+    treeblock.appendChild(edgeel);
+  }
+};
+
+const processNode = (node,edges=[],nodes=[]) => {
+  if(node.children?.length === 1) {
+    processNode(node.children[0],edges,nodes);
+    return {edges: edges, nodes: nodes};
+  }
+  const nodeinfo = {id: node.id};
+  if(node.parent) {
+    edges.push({source: node.parent.id, target: node.id, length: node.branch_length || 0});
+    if(node.name) nodeinfo.label = node.name; // on the root node, the name is the tree name
+    if(node.parent.rooted) nodeinfo.root = true;
+  }
+  nodes.push(nodeinfo);
+
+  if(node.children) 
+    for(const child of node.children) processNode(child,edges,nodes);
+};
+
+const saveTree = async (opts, e) => {
+  const button = e.target.closest('button');
+  const res = processNode(opts.tree);
+  replaceTree(opts.nexml,res,opts.tree.name,opts.tree.rooted);
+
+  fsObserver.tpause(true);
+  const out = serializer.serializeToString(opts.nexml);
+  const formatted = xmlFormat(out,{indentation: '  ',collapseContent: true, lineSeparator: '\n'});
+  const handle = _state.trees.get(opts.path).handle;
+  const writable = await handle.createWritable();
+  await writable.write(formatted);
+  await writable.close();
+  fsObserver.tpause(false);
+
+  const msgbox = button.parentNode.querySelector('#topbar_messages');
+  msgbox.textContent = `Saved to ${opts.path}.`;
+  setTimeout(() => {
+    msgbox.textContent = '';
+    const topbar = msgbox.parentNode;
+    if(topbar.children.length === 2) // only save button is present
+      topbar.classList.add('hidden');
+  },1000);
+
+  button.classList.add('disabled');
+};
+
+const neXMLtoPhyloXML = xml => {
+  const cladeLoop = (edge,tree) => {
+    const length = edge.getAttribute('length');
+    const target = edge.getAttribute('target');
+    const node = tree.querySelector(`node[id="${target}"]`);
+    const label = node.getAttribute('label');
+    const name = label ? `<name>${xmlString(label)}</name>` : '';
+    let ret = `<clade>${name}<branch_length>${length}</branch_length>`;
+    for(const subedge of tree.querySelectorAll(`edge[source="${node.getAttribute('id')}"]`))
+      ret = ret + cladeLoop(subedge,tree);
+    return ret + '</clade>';
+  };
+
+  const tree = xml.querySelector('tree'); // get first tree
+  const root = tree.querySelector('node[root="true"]');
+  const par = root || tree.querySelector('node');
+  const name = tree.getAttribute('label');
+  const desc = tree.querySelector('meta[id="description"]')?.innerHTML;
+
+  let clades = '<clade>';
+  for(const edge of tree.querySelectorAll(`edge[source="${par.getAttribute('id')}"]`))
+    clades = clades + cladeLoop(edge,tree);
+  clades = clades + '</clade>';
+
+  return `<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.phyloxml.org http://www.phyloxml.org/1.20/phyloxml.xsd" xmlns="http://www.phyloxml.org"><phylogeny rooted="${root ? 'true' : 'false'}">${name ? '<name>' + xmlString(name) + '</name>' : ''}${desc ? '<description>' + desc + '</description>' : ''}${clades}</phylogeny></phyloxml>`;
+};
+
+const startTreeViewer = async path => {
+  const xml = await handleToXML(_state.trees.get(path).handle);
+  const phyloxml = neXMLtoPhyloXML(xml);
+  const rooted = xml.querySelector('node[root="true"]');
+  const host = document.createElement('article');
+  host.className = 'shadowbox';
+  host.dataset.path = path;
+  document.querySelector('article').appendChild(host);
+  const shadowRoot = host.attachShadow({mode: 'open'});
+  injectCSS(shadowRoot);
+  const body = document.createElement('body');
+  body.style.width = '100%';
+  body.style.height = '100vh';
+  body.style.margin = 0;
+  body.style.overflow = 'hidden'; // overflows when context menu appears for some reason
+  shadowRoot.appendChild(body);
+  const arch = archaeopteryx();
+  const newtree = arch.parseTree('tree1',phyloxml);
+  const topbar = document.createElement('nav');
+  topbar.id = 'editbar';
+  topbar.className = 'hidden';
+
+  const savebutton = document.createElement('button');
+  savebutton.className = 'important disabled';
+  savebutton.id = 'button_savebutton';
+  savebutton.append('Save');
+  savebutton.addEventListener('click',saveTree.bind(null,{tree: newtree, nexml: xml, path: path}));
+  topbar.appendChild(savebutton);
+
+  const messagediv = document.createElement('div');
+  messagediv.id = 'topbar_messages';
+  topbar.appendChild(messagediv);
+
+  let watchpaused = false;
+  const watchtree = onChange(newtree,(path/*,value,prevValue,applyData*/) => {
+    if(!watchpaused && path.endsWith('branch_length')) {
+      // use branch length as a proxy for changed tree
+      watchpaused = true;
+      topbar.classList.remove('hidden');
+      savebutton.classList.remove('disabled');
+      setTimeout(() => watchpaused = false,500);
+    }
+  });
+
+  const config = {
+    layout: rooted ? 'rectangular' : 'unrooted',
+    collapseControlPanel: true,
+    enableDownloads: false,
+    rootOffset: 10
+  }
+  arch.launch(body,watchtree,config);
+
+  body.insertBefore(topbar, body.firstChild);
+
   host.classList.remove('hidden');
 };
 
@@ -217,6 +387,15 @@ sidebar.update = (type=null) => {
     const alignlist = document.getElementById('alignlist');
     alignlist.replaceChildren();
     const sortedaligns = [..._state.alignments].sort((a, b) => natSort(a[1].filename,b[1].filename)); 
+    for(const [path,obj] of sortedaligns) {
+      const li = sidebar.makeListItem(path,obj);
+      alignlist.appendChild(li);
+    }
+  }
+  if(!type || type === 'trees') {
+    const alignlist = document.getElementById('treelist');
+    alignlist.replaceChildren();
+    const sortedaligns = [..._state.trees].sort((a, b) => natSort(a[1].filename,b[1].filename)); 
     for(const [path,obj] of sortedaligns) {
       const li = sidebar.makeListItem(path,obj);
       alignlist.appendChild(li);
@@ -612,168 +791,7 @@ const closePopup = (blackout,e) => {
     popup.classList.add('hidden');
 };
 
-const injectCSS = root => {
-    const style = new CSSStyleSheet;
-    style.replaceSync(
-`
-@font-face {
-  'Alegreya Sans';
-  src: url('../fonts/AlegreyaSans-Regular.ttf');
-  font-weight: normal;
-  font-style: normal;
-}
-@font-face {
-  'Alegreya Sans';
-  src: url('../fonts/AlegreyaSans-Bold.ttf');
-  font-weight: bold;
-  font-style: normal;
-}
-
-#editbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: rgb(232,232,231);
-  display: flex;
-  font-family: 'Alegreya Sans';
-}
-#editblackout {
-    z-index: 10;
-    position: fixed;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    left: 0;
-    top: 0;
-    width: 100vw;
-    height: 100vh;
-    background: none;
-    backdrop-filter: blur(5px) brightness(60%) saturate(150%);
-}
-button {
-    margin: 0 0.3rem 0 0.3em;
-    padding: 0.3rem;
-    font-size: 1.3rem;
-    border-radius: 2px 2px 0 0;
-    border: none;
-    background: none;
-    color: black;
-    height: fit-content;
-    font-size: 1.1rem;
-    cursor: pointer;
-}
-button.important {
-    font-weight: bold;
-}
-button.disabled {
-    font-weight: normal;
-    opacity: 0.5;
-    cursor: default;
-}
-#topbar_messages {
-  font-size: 1.1rem;
-  padding: 0.35rem 0 0 0.3rem;
-}
-
-button:not(.disabled):hover {
-  background-color: rgba(68,24,155,0.9);
-  color: white;
-}
-#buttoncontainer {
-    top: 1.4rem;
-}
-
-#button_savebutton {
-  /*display: none;*/
-}
-
-.editbutton {
-    height: 1.4rem;
-    width: 1.4rem;
-    background-color: rgb(249,202,121);
-    border-color: rgb(240,202,121);
-    border-radius: 0.3rem;
-    padding: 0;
-    margin: 0;
-    position: relative;
-    left: -1rem;
-    top: 0;
-    flex-shrink: 0;
-}
-.editbutton svg {
-    height: 0.7rem;
-    width: 0.7rem;
-    position: relative;
-    top: 0;
-    left: 0.2rem;
-}
-.editbutton:hover {
-    background-color: #eeee99;
-    border-color: #eeee00;
-}
-.edited {
-    border: 1px dashed red;
-    border-radius: 10px;
-    margin-bottom: 5px;
-    margin-left: -5px;
-    padding-left: 5px;
-}
-
-*:not(.diplo):has(> .editbuttons), div.lg:not(.diplo):has(> .editbuttons) {
-  position: relative;
-  padding-bottom: 1.5rem;
-  margin-bottom: 1.5rem;
-}
-
-*:not(.diplo):has(>.editbuttons):hover {
-  background: rgb(245,245,238);
-}
-
-*:not(.diplo):has(>.editbuttons):hover > .editbuttons {
-  visibility: visible;
-}
-
-.editbuttons {
-  font-family: 'Alegreya Sans';
-  font-size: 1rem;
-  display: flex;
-  flex-direction: row;
-  gap: 1rem;
-  position: absolute;
-  bottom: -1.5rem;
-  width: 100%;
-  visibility: hidden;
-  background: rgb(245,245,238);
-}
-
-/*.editbuttons.disabled*/ .editing .editbuttons {
-  display: none;
-}
-
-.editbuttons button, .cmbuttons button {
-  font-size: 1rem;
-  border-radius: 2px;
-  background: rgb(226,226,223);
-  border: 1px solid black;
-}
-.cm-editor {
-  font-size: 1.1rem;
-}
-
-.cmbuttons {
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.hidden {
-  display: none !important;
-}
-`
-    );
-    root.adoptedStyleSheets.push(style);
-};
+const injectCSS = root => root.adoptedStyleSheets.push(popupCSS);
 
 const fillBlocks = (par,blocks) => {
     const els = [...blocks].map(block => {
@@ -802,7 +820,7 @@ const addSaveButton = (topbar,xmlDoc,path) => {
   savebutton.id = 'button_savebutton';
   savebutton.append('Save');
   savebutton.addEventListener('click',saveDoc.bind(null,{doc: xmlDoc, path: path}));
-  //savebutton.addEventListener('click',saveAs);
+  //savebutton.addeventlistener('click',saveas);
   topbar.appendChild(savebutton);
 
   const messagediv = document.createElement('div');
@@ -811,9 +829,9 @@ const addSaveButton = (topbar,xmlDoc,path) => {
 
   const allchanges = {attributes: true, childList: true, subtree: true, characterData: true};
   const observer = new MutationObserver(() => {
-    //if(topbar.classList.contains('hidden'))
+    //if(topbar.classlist.contains('hidden'))
       topbar.classList.remove('hidden');
-    savebutton.classList.remove('disabled');
+      savebutton.classList.remove('disabled');
     // catch the first mutation event, then sleep for 1 second
     observer.disconnect();
     setTimeout(() => observer.observe(xmlDoc.documentElement,allchanges), 1000);
@@ -983,6 +1001,11 @@ const alignPopup = async (opts,e) => {
   for(const [path, obj] of _state.witnesses) {
     // TODO: use Promise.all()?
     const witdoc = await handleToXML(obj.handle);
+    /* // why was this here??
+    const alignments = [..._state.alignments].map(a => {
+      return {textContent: a[1].filename.replace(/\.xml$/,''), value: a[0]}
+    });
+    */
     warnings.push(...processFile(witdoc, path, res));
   }
 
@@ -1148,6 +1171,19 @@ const preProcess = async (shadow,alltexts) => {
   return res;
 };
 
+const createSpinner = (par,spinnerdivid,spinnermax,messagedivid) => {
+  const messagediv = document.createElement('div');
+  messagediv.id = messagedivid;
+  const spinnerdiv = document.createElement('div');
+  spinnerdiv.dataset.max = spinnermax;
+  spinnerdiv.dataset.cur = 0;
+  spinnerdiv.id = spinnerdivid;
+  spinnerdiv.className = 'spinner';
+  spinnerdiv.style.display = 'block';
+  par.replaceChildren(spinnerdiv, messagediv);
+  return {messagediv: messagediv, spinnerdiv: spinnerdiv};
+};
+
 const align = async (shadow, alltexts, e) =>  {
   const hostshadow = shadow.getRootNode().host.getRootNode();
   const filename = hostshadow.host.dataset.path;
@@ -1156,7 +1192,7 @@ const align = async (shadow, alltexts, e) =>  {
   const res = await preProcess(shadow,alltexts);
 
   const alignworker = new Worker('../lib/multialignworker.mjs',{type: 'module'});
-
+  /*
   const messagediv = document.createElement('div');
   messagediv.id = 'alignmessage';
   const spinnerdiv = document.createElement('div');
@@ -1166,6 +1202,8 @@ const align = async (shadow, alltexts, e) =>  {
   spinnerdiv.className = 'spinner';
   spinnerdiv.style.display = 'block';
   shadow.querySelector('#alignsubmit').replaceWith(spinnerdiv, messagediv);
+  */
+  const {spinnerdiv: spinnerdiv, messagediv: messagediv} = createSpinner(shadow.querySelector('#submitdiv'),'alignspinner',res.todo.length,'alignmessage');
 
   const doOne = async (arr, num) => {
     if(num === arr.length) {
@@ -1452,16 +1490,16 @@ const isXML = async (handle,opts) => {
 
 const maybeAddTo = async (entry, path, filemap, type = 'TEI') => {
   if(entry.kind === 'file') {
-    const teiFile = await isXML(entry,{type: type});
-    if(teiFile) {
+    const xmlFile = await isXML(entry,{type: type});
+    if(xmlFile) {
       const obj = {
         filename: entry.name,
         handle: entry
       };
-      const title = teiFile.querySelector('titleStmt > title')?.textContent;
+      const title = xmlFile.querySelector('titleStmt > title')?.textContent;
       if(title) obj.title = title;
       if(type === 'teiCorpus') {
-        const blockid = teiFile.querySelector('ab[type="blockid"]')?.textContent || 
+        const blockid = xmlFile.querySelector('ab[type="blockid"]')?.textContent || 
           entry.name.replace(/\.xml$/,'');
         obj.blockid = blockid;
       }
@@ -1528,6 +1566,19 @@ const updateEditionBlocks = (popup, alltexts, e) => {
   appendList(blocklist,blocks.map(b => { return {textContent: b, value: b};}));
 };
 
+const noClobberFilename = async (dirhandle, fn, extension='xml') => {
+  let filename = sanitizeFilename(fn);
+  let existing = await dirhandle.getFileHandle(`${filename}.${extension}`).catch(() => null);
+  let n = 0;
+  while(existing !== null) {
+    n = n + 1;
+    existing = await dirhandle.getFileHandle(`${filename}${n}.${extension}`).catch(() => null);
+  }
+  if(n > 0) filename = filename + n;
+
+  return filename;
+};
+
 const addNewEdition = async (popup, alltexts, e) => {
   const res = await fetch('./editiontemplate.xml');
   const data = await res.text();
@@ -1558,14 +1609,7 @@ const addNewEdition = async (popup, alltexts, e) => {
   }
   const txt = serializer.serializeToString(xmlDoc);
 
-  let filename = popup.querySelector('#edition-filename').value.trim();
-  let existing = await _state.dirHandle.getFileHandle(`${filename}.xml`).catch(() => null);
-  let n = 0;
-  while(existing !== null) {
-    n = n + 1;
-    existing = await _state.dirHandle.getFileHandle(`${filename + n}.xml`).catch(() => null);
-  }
-  if(n > 0) filename = filename + n;
+  const filename = await noClobberFilename(_state.dirHandle,popup.querySelector('#edition-filename').value);
 
   //fsObserver.openNewEdition = true;
   fsObserver.epause(true);
@@ -1582,7 +1626,126 @@ const addNewEdition = async (popup, alltexts, e) => {
   popup.querySelector('.closeicon').click();
 };
 
+const newTreePopup = async () => {
+  const blackout = document.querySelector('#blackout');
+  const popup = blackout.querySelector('#new_tree');
+  
+  const res = {alltexts: new Map(), allblocks: new Set()};
+  const warnings = [];
+  for(const [path, obj] of _state.editions) {
+    const witdoc = await handleToXML(obj.handle);
+    warnings.push(...processFile(witdoc, path, res));
+  }
+  for(const [path, obj] of _state.witnesses) {
+    const witdoc = await handleToXML(obj.handle);
+    warnings.push(...processFile(witdoc, path, res));
+  }
+  if(warnings.length > 0)
+    alert(warnings.join('\n'));
+  const sigla = [...res.alltexts.keys()].sort(natSort);
+  const fib = popup.querySelector('#tree-sigla-box .checklist');
+  appendList(fib, sigla);
+  acPcButtons(fib,res.alltexts);
+  const alignments = [...document.querySelector('#alignlist').querySelectorAll('li')].map(li => {
+    return {textContent: li.textContent, value: li.dataset.path};
+  });
+  /* // this puts it in a weird sort order
+  const alignments = [..._state.alignments].map(a => {
+    return {textContent: a[1].filename.replace(/\.xml$/,''), value: a[0]}
+  });
+  */
+  appendList(popup.querySelector('#alignment-files-box .checklist'), alignments);
+
+  Prefs.trees.load(popup);
+
+  const button = document.createElement('button');
+  button.textContent = 'Create';
+  button.id = 'new-tree-create';
+  popup.querySelector('#new-tree-button').replaceChildren(button);
+  button.addEventListener('click',addNewTree.bind(null, popup));
+  // findBlocks event for each siglum
+  popup.classList.remove('hidden');
+  blackout.classList.remove('hidden');
+};
+
+const addNewTree = async (popup,e) => {
+  const {spinnerdiv: spinnerdiv, messagediv: messagediv} = createSpinner(popup.querySelector('#new-tree-button'),'treespinner',4,'treemessage');
+
+  Prefs.trees.save(popup);
+
+  const siglalist = popup.querySelector('#tree-sigla-box .checklist');
+  const sigla = [];
+  for(const i of siglalist.querySelectorAll('input[value]'))
+    if(i.checked) sigla.push(i.value);
+
+  const fileslist = popup.querySelector('#alignment-files-box .checklist');
+  const ret = [];
+  for(const i of fileslist.querySelectorAll('input[value]')) {
+    if(i.checked) {
+      const handle = _state.alignments.get(i.value).handle;
+      const file = await handle.getFile();
+      const txt = await file.text();
+      ret.push(txt);
+    }
+  }
+  const options = {
+    maxgapsize: popup.querySelector('#maxgapsize').value,
+    parsimonyonly: popup.querySelector('#parsimonyonly').checked
+  };
+
+  const treeworker = new Worker('./pdistanceworker.mjs',{type: 'module'});
+  treeworker.onmessage = async e => {
+    if(e.data.hasOwnProperty('message')) {
+      spinnerdiv.dataset.cur = spinnerdiv.dataset.cur + 1;
+      messagediv.textContent = e.data.message;
+      return;
+    }
+    spinnerdiv.dataset.cur = spinnerdiv.dataset.cur + 1;
+    messagediv.textContent = 'Computing neighbour-joining tree...';
+    const tree = Patristic.parseMatrix(e.data.matrix,e.data.labels);
+    fixNegativeLengths(tree);
+    const meta = {
+      sigla: e.data.labels,
+      //nodelabels: e.data.labeldeets,
+      description: popup.querySelector('#tree-description').value.trim(),
+      rooted: false,
+      options: options
+    }
+    const filename = await noClobberFilename(_state.treesdirHandle,popup.querySelector('#tree-filename').value);
+    meta.name = filename;
+    const outstr = toNeXML(tree,meta);
+    /*
+    for(const box of document.querySelectorAll('.shadowbox'))
+      box.classList.add('hidden');
+    const host = document.createElement('article');
+    host.className = 'shadowbox';
+    host.dataset.path = 'trees/newtree.xml';
+    document.querySelector('article').appendChild(host);
+    const newtree = archaeopteryx.parseTree('tree1',tree.toNewick());
+    archaeopteryx.launch(host,newtree);
+    host.classList.remove('hidden');
+    */
+
+    fsObserver.tpause(true);
+    const handle = await _state.treesdirHandle.getFileHandle(`${filename}.xml`, {create: true});
+    const writable = await handle.createWritable();
+    await writable.write(outstr);
+    await writable.close();
+    const addobj = await maybeAddTo(handle,'trees/',_state.trees,'nex:nexml');
+    const li = sidebar.makeListItem(`trees/${filename}.xml`,addobj);
+    insertListItem(`trees/${filename}.xml`, li, 'treelist', _state.trees);
+    li.click();
+    fsObserver.tpause(false);
+    popup.querySelector('.closeicon').click();
+  }
+  treeworker.postMessage({alignments: ret, sigla: sigla, options: options});
+};
+
 const fsObserver = {
+  tobserver: null,
+  tpause: state => state === true ? 
+    fsObserver.tobserver.disconnect(): 
+    fsObserver.tobserver.observe(_state.treesdirHandle),
   aobserver: null,
   apause: state => state === true ? 
     fsObserver.aobserver.disconnect(): 
@@ -1715,7 +1878,39 @@ fsObserver.alignments = async (records, _) => {
     }
   }
 };
+fsObserver.trees = async (records, _) => {
+  for(const record of records) {
+    if(!record.relativePathComponents[0].endsWith('.xml')) continue;
 
+    if(record.type === 'modified') {
+      //if(!record.changedHandle.name.endsWith('.xml')) continue;
+
+      const path = _state.treesdir + '/' + record.changedHandle.name;
+      const existing = _state.trees.get(path);
+      if(existing) {
+        const li = document.querySelector(`#treelist li[data-path="${path}"]`);
+        if(li) {
+          if(li.classList.contains('loaded'))
+            li.classList.add('modified'); 
+          if(li.classList.contains('active')) {
+            warnModified(path);
+          }
+        }
+      }
+      else { // make new item
+        const obj = await maybeAddTo(record.changedHandle,_state.treesdir + '/',_state.trees,'nex:nexml');
+        const li = sidebar.makeListItem(path,obj);
+        insertListItem(path, li, 'alignlist', _state.alignments);
+      }
+    }
+    if(record.type === 'disappeared') {
+      //if(!record.relativePathComponents[0].endsWith('.xml')) continue;
+      const key = _state.treesdir + '/' + record.relativePathComponents[0];
+      _state.trees.delete(key);
+      document.querySelector(`#treelist > li[data-path="${key}"]`).remove();
+    }
+  }
+};
 const warnModified = filename => {
   document.getElementById('blackout').classList.remove('hidden');
   document.getElementById('modified_warning').classList.remove('hidden');
@@ -1749,6 +1944,7 @@ const checkUnsaved = shadowbox => {
   }
   else {
     const savebutton = shadowbox.shadowRoot.querySelector('#button_savebutton');
+    if(!savebutton) return false;
     if(!savebutton.classList.contains('disabled')) return true;
   }
   return false;
@@ -1799,12 +1995,14 @@ Prefs.load = async handle => {
     prefsobj.editionfiles = _state.editionfiles;
     prefsobj.witnessesdirs = _state.witnessesdirs;
     prefsobj.alignmentsdir = _state.alignmentsdir;
+    prefsobj.treesdir = _state.treesdir;
     Prefs.write(handle,prefsobj);
   }
   else {
     if(json.editionfiles) _state.editionfiles = json.editionfiles;
     if(json.witnessesdirs) _state.witnessesdirs = json.witnessesdirs;
     if(json.alignmentsdir) _state.alignmentsdir = json.alignmentsdir;
+    if(json.treesdir) _state.treesdir = json.treesdir;
   }
 };
 
@@ -1900,6 +2098,51 @@ Prefs.align.load = async (filename,popup) => {
   }
 };
 
+Prefs.trees = {};
+
+Prefs.trees.save = async popup => {
+  const json = await Prefs.open(_state.configHandle);
+  if(!json.preferences) json.preferences = {trees: {}};
+  if(!json.preferences.trees) json.preferences.trees = {};
+
+  const sigla = [...popup.querySelector('#tree-sigla-box .checklist').querySelectorAll('input[value]:checked')].map(b => b.value);
+  json.preferences.trees.sigla = sigla;
+
+  const blocks = [...popup.querySelector('#alignment-files-box .checklist').querySelectorAll('input[value]:checked')].map(b => b.value);
+    json.preferences.trees.blocks = blocks;
+
+  const options = [...popup.querySelectorAll('.options input')].map(i => {
+    if(i.type === 'number') return [i.id, {value: i.value}];
+    else if(i.checked) return [i.id, {checked: true}];
+    else return null;
+  }).filter(i => i);
+  json.preferences.trees.options = options;
+  Prefs.write(_state.configHandle,json);
+};
+
+Prefs.trees.load = async popup => {
+  const json = await Prefs.open(_state.configHandle);
+  if(!json?.preferences?.trees) return;
+
+  for(const block of popup.querySelectorAll('#alignment-files-box .checklist input[value]')) {
+    if(json.preferences.trees.blocks.includes(block.value))
+      block.checked = true;
+  }
+  for(const siglum of popup.querySelectorAll('#tree-sigla-box .checklist input[value]')) {
+    if(json.preferences.trees.sigla.includes(siglum.value))
+      siglum.checked = true;
+  }
+  const optionsmap = new Map(json.preferences.trees.options);
+  for(const option of popup.querySelectorAll('.options input')) {
+    const savedval = optionsmap.get(option.id);
+    if(savedval === undefined) continue;
+    if(savedval.value)
+      option.value = savedval.value;
+    else
+      option.checked = true;
+  }
+};
+
 const parseJson = str => {
   let ret;
   try {
@@ -1947,6 +2190,12 @@ const loadDir = async () => {
       for await(const alignment of entry.values())
         await maybeAddTo(alignment,_state.alignmentsdir + '/',_state.alignments,'teiCorpus');
     }
+    if(entry.kind === 'directory' && entry.name === _state.treesdir) {
+      _state.treesdirHandle = entry;
+      for await(const tree of entry.values()) {
+        await maybeAddTo(tree,_state.treesdir + '/',_state.trees,'nex:nexml');
+      }
+    }
   }
   sidebar.update();
   sidebar.show();
@@ -1963,6 +2212,11 @@ const loadDir = async () => {
     _state.alignmentsdirHandle = await _state.dirHandle.getDirectoryHandle('alignments', {create: true});
   fsObserver.aobserver = new FileSystemObserver(fsObserver.alignments);
   fsObserver.aobserver.observe(_state.alignmentsdirHandle).catch(err => console.log(err));
+
+  if(!_state.treesdirHandle)
+    _state.treesdirHandle = await _state.dirHandle.getDirectoryHandle('trees', {create: true});
+  fsObserver.tobserver = new FileSystemObserver(fsObserver.trees);
+  fsObserver.tobserver.observe(_state.treesdirHandle).catch(err => console.log(err));
 
   const bc = new BroadcastChannel('matrix-editor');
   bc.onmessage = e => {
@@ -2000,6 +2254,10 @@ const init = () => {
   const newedpopup = document.getElementById('new_edition');
   newedpopup.querySelector('.closeicon').addEventListener('click',closeBlackout);
   newedpopup.querySelector('.checklist').addEventListener('click',updateCheckboxes);
+  const newtreepopup = document.getElementById('new_tree');
+  newtreepopup.querySelector('.closeicon').addEventListener('click',closeBlackout);
+  newtreepopup.querySelector('#tree-sigla-box .checklist').addEventListener('click',updateCheckboxes);
+  newtreepopup.querySelector('#alignment-files-box .checklist').addEventListener('click',updateCheckboxes);
 };
 
 window.addEventListener('load',init);

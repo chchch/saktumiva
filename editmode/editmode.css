@@ -1,0 +1,150 @@
+@font-face {
+  'Alegreya Sans';
+  src: url('../fonts/AlegreyaSans-Regular.ttf');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  'Alegreya Sans';
+  src: url('../fonts/AlegreyaSans-Bold.ttf');
+  font-weight: bold;
+  font-style: normal;
+}
+
+#editbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgb(232,232,231);
+  display: flex;
+  font-family: 'Alegreya Sans';
+}
+#editblackout {
+    z-index: 10;
+    position: fixed;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    left: 0;
+    top: 0;
+    width: 100vw;
+    height: 100vh;
+    background: none;
+    backdrop-filter: blur(5px) brightness(60%) saturate(150%);
+}
+button {
+    margin: 0 0.3rem 0 0.3em;
+    padding: 0.3rem;
+    font-size: 1.3rem;
+    border-radius: 2px 2px 0 0;
+    border: none;
+    background: none;
+    color: black;
+    height: fit-content;
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+button.important {
+    font-weight: bold;
+}
+button.disabled {
+    font-weight: normal;
+    opacity: 0.5;
+    cursor: default;
+}
+#topbar_messages {
+  font-size: 1.1rem;
+  padding: 0.35rem 0 0 0.3rem;
+}
+
+button:not(.disabled):hover {
+  background-color: rgba(68,24,155,0.9);
+  color: white;
+}
+#buttoncontainer {
+    top: 1.4rem;
+}
+
+.editbutton {
+    height: 1.4rem;
+    width: 1.4rem;
+    background-color: rgb(249,202,121);
+    border-color: rgb(240,202,121);
+    border-radius: 0.3rem;
+    padding: 0;
+    margin: 0;
+    position: relative;
+    left: -1rem;
+    top: 0;
+    flex-shrink: 0;
+}
+.editbutton svg {
+    height: 0.7rem;
+    width: 0.7rem;
+    position: relative;
+    top: 0;
+    left: 0.2rem;
+}
+.editbutton:hover {
+    background-color: #eeee99;
+    border-color: #eeee00;
+}
+.edited {
+    border: 1px dashed red;
+    border-radius: 10px;
+    margin-bottom: 5px;
+    margin-left: -5px;
+    padding-left: 5px;
+}
+
+*:not(.diplo):has(> .editbuttons), div.lg:not(.diplo):has(> .editbuttons) {
+  position: relative;
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+*:not(.diplo):has(>.editbuttons):hover {
+  background: rgb(245,245,238);
+}
+
+*:not(.diplo):has(>.editbuttons):hover > .editbuttons {
+  visibility: visible;
+}
+
+.editbuttons {
+  font-family: 'Alegreya Sans';
+  font-size: 1rem;
+  display: flex;
+  flex-direction: row;
+  gap: 1rem;
+  position: absolute;
+  bottom: -1.5rem;
+  width: 100%;
+  visibility: hidden;
+  background: rgb(245,245,238);
+}
+
+/*.editbuttons.disabled*/ .editing .editbuttons {
+  display: none;
+}
+
+.editbuttons button, .cmbuttons button {
+  font-size: 1rem;
+  border-radius: 2px;
+  background: rgb(226,226,223);
+  border: 1px solid black;
+}
+.cm-editor {
+  font-size: 1.1rem;
+}
+
+.cmbuttons {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.hidden {
+  display: none !important;
+}

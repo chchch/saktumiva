@@ -1,7 +1,7 @@
 import popupHTML from './editmode.html.mjs';
 import { makeApp, addWitnesses, addApparatus, getWits } from '../lib/apparatus.mjs';
 import { showSaveFilePicker } from '../lib/native-file-system-adapter/es6.js';
-import { loadDoc } from './utils.mjs';
+import { loadDoc } from '../lib/xmlutils.mjs';
 import previewDoc from './preview.mjs';
 import { exportLaTeX } from '../lib/export.mjs';
 import { doCollate } from '../lib/collateui.mjs';

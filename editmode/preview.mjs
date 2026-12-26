@@ -1,4 +1,4 @@
-import { loadDoc, compileImports, XSLTransform } from './utils.mjs';
+import { loadDoc, compileImports, XSLTransform } from '../lib/xmlutils.mjs';
 
 const getXSLTSheet = async doc => {
     for(const n of doc.childNodes) {

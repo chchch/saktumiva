@@ -1,4 +1,4 @@
-import guideTree from '../lib/tree.mjs';
+import { guideTree } from '../lib/tree.mjs';
 
 onmessage = function(e) {
     const guidetree = guideTree(...e.data);

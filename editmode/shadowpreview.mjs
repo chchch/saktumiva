@@ -5,7 +5,7 @@ import headercss from '../tst/css/header.css' with { type: 'css' };
 import transcriptioncss from '../tst/css/transcription.css' with {type: 'css'};
 import apparatuscss from '../tst/css/apparatus.css' with {type: 'css'};
 import { TSTViewer } from '../tst/js/tst.mjs';
-import { loadDoc, compileImports, XSLTransform } from './utils.mjs';
+import { loadDoc, compileImports, XSLTransform } from '../lib/xmlutils.mjs';
 import initViewer from './osdwrapper.mjs';
 
 const _state = {
