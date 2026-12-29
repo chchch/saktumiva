@@ -6,18 +6,6 @@ const UNINFORMATIVE = Symbol('uninformative');
 
 const parseString = txt => DomParser().parseFromString(txt).root;
 
-const setDiff = (setA,setB)  => {
-  const ret = new Set(setA);
-  for(const el of setB) ret.delete(el);
-  return ret;
-};
-const setIntersection = (a,b) => {
-  const ret = new Set();
-  for(const el of a)
-  if(b.has(el)) ret.add(el);
-  return ret;
-};
-
 const findWitness = (listWit, siglum) => {
   for(const wit of listWit.children) {
     if(wit.tagName === 'witness') {
@@ -128,7 +116,7 @@ const loadAlignment = (listWit, oldseqs, txt) => {
     newseqs.set(siglum,tokens);
   }
 
-  for(const siglum of setDiff(oldseqs.keys(),newseqs.keys())) {
+  for(const siglum of (new Set(oldseqs.keys())).difference(new Set(newseqs.keys()))) {
     // if oldseqs has XX-A, XX-B, etc. and new xml has only XX
     const thiswit = findWitness(listWit, siglum);
     let par = findPar(thiswit);
@@ -146,9 +134,9 @@ const loadAlignment = (listWit, oldseqs, txt) => {
   const oldsigla = new Set(oldseqs.keys());
   const newsigla = new Set(newseqs.keys());
 
-  const tofill = setDiff(oldsigla,newsigla);
-  const toadd  = setDiff(newsigla,oldsigla);
-  const toappend = setIntersection(newsigla,oldsigla);
+  const tofill = oldsigla.difference(newsigla);
+  const toadd  = newsigla.difference(oldsigla);
+  const toappend = newsigla.intersection(oldsigla);
 
   if(toadd.size > 0) {
     const oldlen = oldseqs.size !== 0 ? [...oldseqs][0][1].length : 0;
