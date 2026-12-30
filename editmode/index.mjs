@@ -1470,7 +1470,10 @@ const hijackLinks = par => {
         if(path.endsWith(li.dataset.path)) {
             const handle = _state.alignments.get(li.dataset.path).handle;
             const xml = await handleToXML(handle);
-            aViewer.showXML(xml);
+            if(apointer.dataset.hasOwnProperty('edsiglum'))
+              aViewer.showXML(xml,apointer.dataset);
+            else
+              aViewer.showXML(xml);
             return;
         }
       }
