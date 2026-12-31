@@ -403,10 +403,26 @@ sidebar.update = (type=null) => {
   }
 };
 
+const alignmentHandler = async url => {
+  const path = (new URL(url,'http://localhost')).pathname.replace(/^\//,'');
+  const sorted = [..._state.alignments].toSorted((a,b) => b[0].length - a[0].length);
+  let handle;
+  for(const a of sorted) {
+    if(path.endsWith(a[0])) {
+      handle = a[1].handle;
+      break;
+    }
+  }
+  if(!handle) return undefined;
+
+  const file = await handle.getFile();
+  return file || undefined;
+};
+
 const displayFile = async (objmap, path, params) => {
   const obj = objmap.get(path);
   const doc = await handleToXML(obj.handle);
-  const {shadow: shadow, scrollel: scrollel, osd: osd} = await shadowpreview(path, doc, params, _state.alignments);
+  const {shadow: shadow, scrollel: scrollel, osd: osd} = await shadowpreview(path, doc, params, alignmentHandler);
   // TODO: make this a worker
   if(osd) obj.osd = osd;
   hijackLinks(shadow);
