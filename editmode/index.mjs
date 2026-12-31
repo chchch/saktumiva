@@ -1459,8 +1459,6 @@ const editApp = (opts,e) => {
 };
 
 const hijackLinks = par => {
-  const aViewer = new AlignmentViewer(par);
-
   par.addEventListener('click', async e => {
     const msid = e.target.closest('a.msid');
     if(msid) {
@@ -1470,27 +1468,9 @@ const hijackLinks = par => {
       const lis = [...document.querySelectorAll('#filelist-content li[data-path]')].sort((a,b) => b.dataset.path.length - a.dataset.path.length);
       for(const li of lis) {
         if(path.endsWith(li.dataset.path)) {
-            const search = new URLSearchParams(url.search);
-            sidebar.click({target: li},search);
-            return;
-        }
-      }
-    }
-    const apointer = e.target.closest('.alignment-pointer');
-    if(apointer) {
-      e.preventDefault();
-      const url = new URL(apointer.href,'http://localhost');
-      const path = url.pathname.replace(/^\//,'');
-      const lis = [...document.querySelectorAll('#alignlist li[data-path]')].sort((a,b) => b.dataset.path.length - a.dataset.path.length);
-      for(const li of lis) {
-        if(path.endsWith(li.dataset.path)) {
-            const handle = _state.alignments.get(li.dataset.path).handle;
-            const xml = await handleToXML(handle);
-            if(apointer.dataset.hasOwnProperty('edsiglum'))
-              aViewer.showXML(xml,apointer.dataset);
-            else
-              aViewer.showXML(xml);
-            return;
+          const search = new URLSearchParams(url.search);
+          sidebar.click({target: li},search);
+          return;
         }
       }
     }
