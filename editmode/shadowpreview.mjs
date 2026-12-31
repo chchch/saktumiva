@@ -19,7 +19,7 @@ const loadXSLT = async fn => {
   return await compileImports(doc);
 };
 
-const shadowpreview = async (path, doc, params) => {
+const shadowpreview = async (path, doc, params, alignments) => {
   if(!_state.edStyle) _state.edStyle = await loadXSLT('./edition.xsl');
   
   const html = await XSLTransform(_state.edStyle,doc);
@@ -37,7 +37,7 @@ const shadowpreview = async (path, doc, params) => {
   shadow.adoptedStyleSheets = [tuftecss,fontscss,tstcss,headercss,transcriptioncss,apparatuscss];
 
   document.querySelector('article').appendChild(host);
-  TSTViewer.init(null,shadow);
+  TSTViewer.init(null,shadow,alignments);
   
   const appchannel = new BroadcastChannel('apparatus');
   appchannel.addEventListener('message',e => {

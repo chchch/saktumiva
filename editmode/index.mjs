@@ -406,7 +406,7 @@ sidebar.update = (type=null) => {
 const displayFile = async (objmap, path, params) => {
   const obj = objmap.get(path);
   const doc = await handleToXML(obj.handle);
-  const {shadow: shadow, scrollel: scrollel, osd: osd} = await shadowpreview(path, doc, params);
+  const {shadow: shadow, scrollel: scrollel, osd: osd} = await shadowpreview(path, doc, params, _state.alignments);
   // TODO: make this a worker
   if(osd) obj.osd = osd;
   hijackLinks(shadow);
@@ -2241,6 +2241,7 @@ const loadDir = async () => {
 
   window.addEventListener('beforeunload',e => e.preventDefault());
 };
+
 const closeBlackout = e => {
   const bl = document.querySelector('#blackout');
   for(const kid of bl.children)
