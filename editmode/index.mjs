@@ -419,10 +419,20 @@ const alignmentHandler = async url => {
   return file || undefined;
 };
 
+const treeHandler = async () => {
+  const sorted = [..._state.trees].toSorted((a,b) => b[0].length - a[0].length);
+  const ret = new Map();
+  for(const t of sorted) {
+    const file = await t[1].handle.getFile();
+    ret.set(t[1].filename.replace(/\.xml$/,''), await file.text()); 
+  }
+  return ret;
+};
+
 const displayFile = async (objmap, path, params) => {
   const obj = objmap.get(path);
   const doc = await handleToXML(obj.handle);
-  const {shadow: shadow, scrollel: scrollel, osd: osd} = await shadowpreview(path, doc, params, alignmentHandler);
+  const {shadow: shadow, scrollel: scrollel, osd: osd} = await shadowpreview(path, doc, params, alignmentHandler, treeHandler);
   // TODO: make this a worker
   if(osd) obj.osd = osd;
   hijackLinks(shadow);
