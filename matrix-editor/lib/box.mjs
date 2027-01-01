@@ -1,4 +1,4 @@
-import Smits from './jsphylosvg-custom.mjs';
+import Smits from '../../tst/js/jsphylosvg-custom.mjs';
 import { changeScript, to } from './transliterate.mjs';
 import { Utils as _Utils } from './utils.mjs';
 import { Fitch as _Fitch } from './fitch.mjs';
