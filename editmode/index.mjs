@@ -420,7 +420,8 @@ const alignmentHandler = async url => {
 };
 
 const treeHandler = async () => {
-  const sorted = [..._state.trees].toSorted((a,b) => b[0].length - a[0].length);
+  //const sorted = [..._state.trees].toSorted((a,b) => b[0].length - a[0].length);
+  const sorted = [..._state.trees].toSorted(natSort);
   const ret = new Map();
   for(const t of sorted) {
     const file = await t[1].handle.getFile();
