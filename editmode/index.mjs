@@ -523,7 +523,7 @@ const addEditButton = (root,id,xmlDoc,buttons=['edittext','editnotes','editalign
 const updateEditButtons = (li,blocks) => {
   const shadow = document.querySelector(`article.shadowbox[data-path="${li.dataset.path}"]`).shadowRoot;
   for(const block of blocks) {
-    const lg = shadow.querySelector(`.text-block[id="${block}"]`);
+    const lg = shadow.querySelector(`.text-block[id="${block}"], .lg[id="${block}"]`);
     const editbuttons = lg.querySelector('.editbuttons') || lg.parentNode.querySelector('.editbuttons');
     editbuttons.querySelector('.editalign').classList.remove('hidden');
     editbuttons.querySelector('.updateapp').classList.remove('hidden');
